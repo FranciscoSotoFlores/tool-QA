@@ -1,0 +1,124 @@
+/**
+ * Acciones: orquestan repositorio + store + notificaciones.
+ * Las vistas solo llaman a estas funciones; nunca hablan con el repositorio.
+ */
+import { store } from './store.js';
+import { getSprintById } from './selectors.js';
+import { getRepository } from '../services/repository.js';
+import { sortBugs, sortSprints } from '../domain/models.js';
+import { toast } from '../ui/toast.js';
+
+const repo = () => getRepository();
+
+function replaceById(list, item) {
+  return list.map((x) => (x.id === item.id ? item : x));
+}
+
+function setPending(id, on) {
+  store.set((s) => {
+    const pendingIds = new Set(s.pendingIds);
+    if (on) pendingIds.add(id);
+    else pendingIds.delete(id);
+    return { pendingIds };
+  });
+}
+
+/* Navegación ------------------------------------------------------------ */
+
+export function selectView(view) {
+  const state = store.get();
+  const valid = view === 'overview' || getSprintById(state, view);
+  store.set({ selected: valid ? view : 'overview', query: '', filter: 'all' });
+}
+
+export const setFilter = (filter) => store.set({ filter });
+export const setQuery = (query) => store.set({ query });
+
+/* Carga ----------------------------------------------------------------- */
+
+export async function loadData() {
+  const repository = repo();
+  store.set({ status: 'loading', error: null, mode: repository.mode });
+  try {
+    const { sprints, bugs } = await repository.loadAll();
+    store.set((s) => ({
+      status: 'ready',
+      sprints: sortSprints(sprints),
+      bugs: sortBugs(bugs),
+      selected: s.selected === 'overview' || sprints.some((sp) => sp.id === s.selected) ? s.selected : 'overview',
+    }));
+  } catch (err) {
+    store.set({ status: 'error', error: err.message });
+  }
+}
+
+/* Sprints --------------------------------------------------------------- */
+
+export async function saveSprint(id, input) {
+  if (id) {
+    const updated = await repo().updateSprint(id, input);
+    store.set((s) => ({ sprints: sortSprints(replaceById(s.sprints, updated)) }));
+    toast('Sprint actualizado', { type: 'success' });
+    return updated;
+  }
+  const created = await repo().createSprint(input);
+  store.set((s) => ({ sprints: sortSprints([...s.sprints, created]) }));
+  selectView(created.id);
+  toast('Sprint creado', { type: 'success' });
+  return created;
+}
+
+export async function removeSprint(id) {
+  await repo().deleteSprint(id);
+  store.set((s) => ({
+    sprints: s.sprints.filter((sp) => sp.id !== id),
+    bugs: s.bugs.filter((b) => b.sprintId !== id),
+    selected: s.selected === id ? 'overview' : s.selected,
+  }));
+  toast('Sprint eliminado', { type: 'success' });
+}
+
+/* Bugs ------------------------------------------------------------------ */
+
+export async function saveBug(id, input) {
+  if (id) {
+    const updated = await repo().updateBug(id, input);
+    store.set((s) => ({ bugs: replaceById(s.bugs, updated) }));
+    toast('Bug actualizado', { type: 'success' });
+    return updated;
+  }
+  const created = await repo().createBug(input);
+  store.set((s) => ({ bugs: sortBugs([created, ...s.bugs]) }));
+  toast('Bug reportado', { type: 'success' });
+  return created;
+}
+
+export async function removeBug(id) {
+  await repo().deleteBug(id);
+  store.set((s) => ({ bugs: s.bugs.filter((b) => b.id !== id) }));
+  toast('Bug eliminado', { type: 'success' });
+}
+
+/** Cambio optimista de estado con reversión si falla. */
+export async function toggleBugResolved(id) {
+  const state = store.get();
+  const original = state.bugs.find((b) => b.id === id);
+  if (!original || state.pendingIds.has(id)) return;
+
+  const resolved = !original.resolved;
+  setPending(id, true);
+  store.set((s) => ({
+    bugs: replaceById(s.bugs, { ...original, resolved, resolvedAt: resolved ? new Date().toISOString() : '' }),
+  }));
+
+  try {
+    const updated = await repo().updateBug(id, { resolved });
+    store.set((s) => ({ bugs: replaceById(s.bugs, updated) }));
+    toast(resolved ? 'Marcado como resuelto' : 'Marcado como pendiente', { type: 'success' });
+  } catch (err) {
+    store.set((s) => ({ bugs: replaceById(s.bugs, original) }));
+    toast(err.message, { type: 'error' });
+  } finally {
+    setPending(id, false);
+  }
+}

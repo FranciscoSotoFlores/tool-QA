@@ -1,0 +1,167 @@
+/**
+ * Punto de entrada: conecta store, vistas, acciones y enrutado por hash.
+ *
+ * Capas:
+ *   domain/   → reglas de negocio puras
+ *   services/ → acceso a datos (local o Google Sheets) e imágenes
+ *   core/     → estado global, selectores y acciones (casos de uso)
+ *   views/    → render de las secciones de la página a partir del estado
+ *   ui/       → componentes reutilizables (modal, formularios, toast…)
+ *   charts/   → gráficos SVG
+ */
+import { store } from './core/store.js';
+import * as actions from './core/actions.js';
+import { getBugById, getSelectedSprint, getSprintById, getBugsBySprint } from './core/selectors.js';
+import { debounce, qs } from './utils/dom.js';
+import { pluralize } from './utils/format.js';
+import { renderSidebar, sprintHref } from './views/sidebar.js';
+import { renderHeader } from './views/header.js';
+import { renderStats } from './views/statsPanel.js';
+import { renderBugList } from './views/bugList.js';
+import { initTheme } from './ui/theme.js';
+import { initDrawer } from './ui/drawer.js';
+import { toast } from './ui/toast.js';
+import { confirmDialog } from './ui/confirm.js';
+import { openSprintForm } from './ui/sprintForm.js';
+import { openBugForm } from './ui/bugForm.js';
+import { openBugDetail } from './ui/bugDetail.js';
+import { openSettings } from './ui/settingsForm.js';
+
+/* Enrutado por hash: #overview | #sprint/<id> ---------------------------- */
+
+function viewFromHash() {
+  const match = location.hash.match(/^#sprint\/(.+)$/);
+  return match ? decodeURIComponent(match[1]) : 'overview';
+}
+const hashForView = (view) => (view === 'overview' ? '#overview' : sprintHref(view));
+
+window.addEventListener('hashchange', () => {
+  const view = viewFromHash();
+  if (view !== store.get().selected) actions.selectView(view);
+  qs('#main').focus({ preventScroll: true });
+});
+
+/* Render memoizado: cada sección se repinta solo si cambian sus dependencias */
+
+function memo(render, deps) {
+  let previous = null;
+  const fn = (state) => {
+    const next = deps(state);
+    if (previous && next.every((d, i) => d === previous[i])) return;
+    previous = next;
+    render(state);
+  };
+  fn.force = (state) => { previous = deps(state); render(state); };
+  return fn;
+}
+
+const renderers = {
+  sidebar: memo(renderSidebar, (s) => [s.status, s.sprints, s.bugs, s.selected]),
+  header: memo(renderHeader, (s) => [s.status, s.sprints, s.bugs, s.selected, s.error]),
+  stats: memo(renderStats, (s) => [s.status, s.sprints, s.bugs, s.selected]),
+  bugs: memo(renderBugList, (s) => [s.status, s.bugs, s.selected, s.filter, s.query, s.pendingIds]),
+};
+
+function renderModeBadge(state) {
+  const badge = qs('#mode-badge');
+  badge.hidden = state.status === 'loading' || state.status === 'idle';
+  badge.textContent = state.mode === 'remote' ? 'Google Sheets' : 'Modo local';
+  badge.title = state.mode === 'remote' ? 'Datos sincronizados con Google Sheets' : 'Datos guardados solo en este navegador';
+}
+
+store.subscribe((state) => {
+  Object.values(renderers).forEach((render) => render(state));
+  renderModeBadge(state);
+  const hash = hashForView(state.selected);
+  if (state.status === 'ready' && location.hash !== hash) history.replaceState(null, '', hash);
+});
+
+/* Acciones delegadas: cualquier elemento con data-action ------------------- */
+
+const withBug = (fn) => (id) => {
+  const bug = getBugById(store.get(), id);
+  if (bug) return fn(bug);
+};
+
+const ACTIONS = {
+  'open-settings': () => openSettings(),
+  retry: () => actions.loadData(),
+
+  'new-sprint': () => openSprintForm(),
+  'edit-sprint': (id) => openSprintForm(getSprintById(store.get(), id)),
+  'delete-sprint': async (id) => {
+    const state = store.get();
+    const sprint = getSprintById(state, id);
+    const count = getBugsBySprint(state, id).length;
+    const ok = await confirmDialog({
+      title: 'Eliminar sprint',
+      message: `Se eliminará "${sprint.name}"${count ? ` junto con ${pluralize(count, 'bug')} y sus evidencias` : ''}. Esta acción no se puede deshacer.`,
+    });
+    if (ok) await actions.removeSprint(id);
+  },
+
+  'new-bug': () => {
+    const sprint = getSelectedSprint(store.get());
+    if (sprint) openBugForm({ sprintId: sprint.id });
+  },
+  'open-bug': withBug((bug) => openBugDetail(bug, {
+    sprintName: getSprintById(store.get(), bug.sprintId)?.name ?? '',
+    onEdit: (b) => ACTIONS['edit-bug'](b.id),
+    onDelete: (b) => run(ACTIONS['delete-bug'], b.id),
+    onToggle: (b) => actions.toggleBugResolved(b.id),
+  })),
+  'edit-bug': withBug((bug) => openBugForm({ sprintId: bug.sprintId, bug })),
+  'delete-bug': withBug(async (bug) => {
+    const ok = await confirmDialog({
+      title: 'Eliminar bug',
+      message: `Se eliminará "${bug.title}"${bug.images?.length ? ' y sus imágenes de evidencia' : ''}. Esta acción no se puede deshacer.`,
+    });
+    if (ok) await actions.removeBug(bug.id);
+  }),
+  'toggle-bug': (id) => actions.toggleBugResolved(id),
+};
+
+async function run(handler, id) {
+  try {
+    await handler(id);
+  } catch (err) {
+    toast(err.message, { type: 'error' });
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const trigger = e.target.closest('[data-action]');
+  if (!trigger || trigger.disabled) return;
+  const handler = ACTIONS[trigger.dataset.action];
+  if (!handler) return;
+  e.preventDefault();
+  run(handler, trigger.dataset.id);
+});
+
+/* Controles persistentes de la sección de bugs --------------------------- */
+
+const search = qs('#search');
+search.addEventListener('input', debounce(() => actions.setQuery(search.value), 150));
+qs('#filter').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-filter]');
+  if (button) actions.setFilter(button.dataset.filter);
+});
+
+/* Gráficos responsivos: se redibujan si cambia el ancho -------------------- */
+
+let lastWidth = 0;
+const redrawCharts = debounce(() => renderers.stats.force(store.get()), 120);
+new ResizeObserver(([entry]) => {
+  const width = Math.round(entry.contentRect.width);
+  if (width && width !== lastWidth) {
+    if (lastWidth) redrawCharts();
+    lastWidth = width;
+  }
+}).observe(qs('#main'));
+
+/* Arranque ---------------------------------------------------------------- */
+
+initTheme(qs('#btn-theme'));
+initDrawer({ sidebar: qs('#sidebar'), toggle: qs('#btn-menu'), backdrop: qs('#sidebar-backdrop') });
+store.set({ selected: viewFromHash() });
+actions.loadData();

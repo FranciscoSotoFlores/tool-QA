@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QA Tracker · Sistema de diseño</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script>
+    try { var t = localStorage.getItem('qa-tracker:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <style>
+    .ds { max-width: 64rem; margin: 0 auto; padding: var(--space-8) var(--space-4) var(--space-10); display: grid; gap: var(--space-8); }
+    .ds h1 { font-size: var(--fs-2xl); }
+    .ds h2 { font-size: var(--fs-lg); margin-bottom: var(--space-4); }
+    .ds-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+    .ds-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--space-3); }
+    .ds-swatch { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface); font-size: var(--fs-xs); }
+    .ds-swatch__color { height: 3.5rem; }
+    .ds-swatch__name { padding: var(--space-2); font-family: var(--font-mono); color: var(--color-text-2); }
+    .ds-type > * + * { margin-top: var(--space-2); }
+    .ds-space { display: grid; gap: var(--space-2); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-text-2); }
+    .ds-space span { display: inline-block; height: 0.75rem; background: var(--color-primary); border-radius: 2px; vertical-align: middle; margin-right: var(--space-2); }
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3zM13.5 7.5l3 3"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
+  </svg>
+
+  <main class="ds">
+    <header class="ds-type">
+      <h1>Sistema de diseño · QA Tracker</h1>
+      <p class="text-muted">Tokens en <code>css/tokens.css</code>, componentes en <code>css/components.css</code>. Los componentes solo consumen tokens: para cambiar la marca, edita los tokens. <a href="./">← Volver a la app</a></p>
+    </header>
+
+    <section>
+      <h2>Color</h2>
+      <div class="ds-swatches" id="swatches"></div>
+    </section>
+
+    <section class="ds-type">
+      <h2>Tipografía</h2>
+      <p style="font-size:var(--fs-2xl);font-weight:600">2xl · Título de vista</p>
+      <p style="font-size:var(--fs-xl);font-weight:600">xl · Título móvil</p>
+      <p style="font-size:var(--fs-lg);font-weight:600">lg · Título de sección / modal</p>
+      <p style="font-size:var(--fs-md)">md · Texto base</p>
+      <p style="font-size:var(--fs-sm)">sm · Controles, tarjetas y formularios</p>
+      <p style="font-size:var(--fs-xs)" class="text-muted">xs · Metadatos, ayudas y badges</p>
+    </section>
+
+    <section>
+      <h2>Espaciado (escala de 4px)</h2>
+      <div class="ds-space">
+        <div><span style="width:var(--space-1)"></span>--space-1 · 4px</div>
+        <div><span style="width:var(--space-2)"></span>--space-2 · 8px</div>
+        <div><span style="width:var(--space-3)"></span>--space-3 · 12px</div>
+        <div><span style="width:var(--space-4)"></span>--space-4 · 16px</div>
+        <div><span style="width:var(--space-6)"></span>--space-6 · 24px</div>
+        <div><span style="width:var(--space-8)"></span>--space-8 · 32px</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Botones</h2>
+      <div class="ds-row">
+        <button class="btn btn--primary"><svg class="icon"><use href="#i-plus"/></svg>Primario</button>
+        <button class="btn btn--secondary"><svg class="icon"><use href="#i-edit"/></svg>Secundario</button>
+        <button class="btn btn--ghost">Ghost</button>
+        <button class="btn btn--danger">Peligro</button>
+        <button class="btn btn--danger-ghost"><svg class="icon"><use href="#i-trash"/></svg>Eliminar</button>
+        <button class="btn btn--primary is-loading">Cargando</button>
+        <button class="btn btn--primary" disabled>Deshabilitado</button>
+        <button class="btn btn--secondary btn--sm">Pequeño</button>
+        <button class="btn btn--ghost btn--icon" aria-label="Icono"><svg class="icon"><use href="#i-edit"/></svg></button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Badges (estado siempre con icono o texto)</h2>
+      <div class="ds-row">
+        <span class="badge badge--success"><svg class="icon"><use href="#i-check"/></svg>Resuelto</span>
+        <span class="badge badge--warning"><svg class="icon"><use href="#i-clock"/></svg>Pendiente</span>
+        <span class="badge badge--neutral">Baja</span>
+        <span class="badge badge--primary">Media</span>
+        <span class="badge badge--warning">Alta</span>
+        <span class="badge badge--danger">Crítica</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Formularios</h2>
+      <div class="card form-grid" style="max-width:32rem">
+        <div class="field">
+          <label class="field__label" for="ds-a">Título</label>
+          <input class="input" id="ds-a" placeholder="Ej. Sprint 5">
+          <p class="field__hint">Texto de ayuda.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="ds-b">Con error</label>
+          <input class="input" id="ds-b" aria-invalid="true" value="">
+          <p class="field__error">El título es obligatorio.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="ds-c">Severidad</label>
+          <select class="select" id="ds-c"><option>Media</option><option>Alta</option></select>
+        </div>
+        <label class="switch"><input type="checkbox" checked><span class="switch__track"></span><span>Marcar como resuelto</span></label>
+        <div class="segmented" role="group" aria-label="Ejemplo">
+          <button class="segmented__item" aria-pressed="true">Todos</button>
+          <button class="segmented__item" aria-pressed="false">Pendientes</button>
+          <button class="segmented__item" aria-pressed="false">Resueltos</button>
+        </div>
+        <div class="form-alert"><svg class="icon"><use href="#i-alert"/></svg><span>Mensaje de error del servidor.</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Tarjeta KPI y progreso</h2>
+      <div class="kpi-grid" style="max-width:40rem;grid-template-columns:repeat(2,1fr)">
+        <article class="card kpi"><span class="kpi__label"><span class="kpi-dot kpi-dot--pending"></span>Pendientes</span><span class="kpi__value">12</span><span class="kpi__foot">por resolver</span></article>
+        <article class="card kpi"><span class="kpi__label">Tasa de resolución</span><span class="kpi__value">68 %</span><div class="progress"><div class="progress__bar" style="width:68%"></div></div></article>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    const TOKENS = ['--color-bg', '--color-surface', '--color-surface-2', '--color-border', '--color-text', '--color-text-2',
+      '--color-primary', '--color-primary-soft', '--color-success', '--color-success-soft', '--color-warning',
+      '--color-warning-soft', '--color-danger', '--color-danger-soft', '--chart-resolved', '--chart-pending', '--chart-series'];
+    const root = document.getElementById('swatches');
+    for (const token of TOKENS) {
+      const card = document.createElement('div');
+      card.className = 'ds-swatch';
+      const color = document.createElement('div');
+      color.className = 'ds-swatch__color';
+      color.style.background = `var(${token})`;
+      const name = document.createElement('div');
+      name.className = 'ds-swatch__name';
+      name.textContent = token;
+      card.append(color, name);
+      root.append(card);
+    }
+  </script>
+</body>
+</html>
