@@ -64,7 +64,9 @@ const renderers = {
   sidebar: memo(renderSidebar, (s) => [s.status, s.sprints, s.bugs, s.selected]),
   header: memo(renderHeader, (s) => [s.status, s.sprints, s.bugs, s.selected, s.error]),
   stats: memo(renderStats, (s) => [s.status, s.sprints, s.bugs, s.selected]),
-  bugs: memo(renderBugList, (s) => [s.status, s.bugs, s.catalog, s.selected, s.filter, s.query, s.pendingIds]),
+  bugs: memo(renderBugList, (s) => [
+    s.status, s.bugs, s.catalog, s.selected, s.filter, s.query, s.assigneeFilter, s.categoryFilter, s.pendingIds,
+  ]),
 };
 
 function renderConnectionBadge(state) {
@@ -168,6 +170,12 @@ search.addEventListener('input', debounce(() => actions.setQuery(search.value), 
 qs('#filter').addEventListener('click', (e) => {
   const button = e.target.closest('[data-filter]');
   if (button) actions.setFilter(button.dataset.filter);
+});
+qs('#filter-assignee').addEventListener('change', (e) => actions.setAssigneeFilter(e.target.value));
+qs('#filter-category').addEventListener('change', (e) => actions.setCategoryFilter(e.target.value));
+qs('#clear-filters').addEventListener('click', () => {
+  actions.clearFilters();
+  search.focus();
 });
 
 /* Gráficos responsivos: se redibujan si cambia el ancho -------------------- */

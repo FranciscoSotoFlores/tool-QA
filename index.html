@@ -87,6 +87,22 @@
             <button type="button" class="segmented__item" data-filter="pending" aria-pressed="false">Pendientes</button>
             <button type="button" class="segmented__item" data-filter="resolved" aria-pressed="false">Resueltos</button>
           </div>
+          <div class="toolbar__filters">
+            <label class="filter-select">
+              <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+              <span class="sr-only">Filtrar por desarrollador</span>
+              <select class="select" id="filter-assignee"></select>
+            </label>
+            <label class="filter-select">
+              <svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+              <span class="sr-only">Filtrar por categoría</span>
+              <select class="select" id="filter-category"></select>
+            </label>
+            <button type="button" class="btn btn--ghost btn--sm" id="clear-filters" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+              <span>Limpiar filtros</span>
+            </button>
+          </div>
         </div>
         <ul class="bug-list" id="bug-list"></ul>
       </section>

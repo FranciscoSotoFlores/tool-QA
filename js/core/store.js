@@ -26,5 +26,7 @@ export const store = createStore({
   selected: 'overview', // 'overview' | sprintId
   filter: 'all',        // all | pending | resolved
   query: '',
+  assigneeFilter: '',   // '' = todos | UNASSIGNED | nombre del dev
+  categoryFilter: '',   // '' = todas | valor de categoría
   pendingIds: new Set(), // bugs con una operación en curso
 });

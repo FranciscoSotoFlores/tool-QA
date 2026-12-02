@@ -2,7 +2,9 @@
 import { h, icon, qs, qsa } from '../utils/dom.js';
 import { formatDateTime, formatTimestampDate } from '../utils/format.js';
 import { toPlainText } from '../utils/richText.js';
-import { getScopeBugs, getSelectedSprint, getVisibleBugs } from '../core/selectors.js';
+import {
+  getAssigneeOptions, getScopeBugs, getSelectedSprint, getVisibleBugs, hasActiveFilters, UNASSIGNED,
+} from '../core/selectors.js';
 import { categoryBadge, severityBadge, statusBadge } from '../ui/badges.js';
 import { getCategoryLabel } from '../domain/models.js';
 
@@ -51,6 +53,36 @@ function emptyList(state) {
   );
 }
 
+/**
+ * Rellena un <select> de filtro solo si cambian sus opciones (no se pierde el
+ * foco ni se cierra el desplegable en cada render) y sincroniza su valor.
+ */
+function syncFilterSelect(select, options, value) {
+  const key = JSON.stringify(options);
+  if (select.dataset.optionsKey !== key) {
+    select.replaceChildren(...options.map((o) => h('option', { value: o.value }, o.label)));
+    select.dataset.optionsKey = key;
+  }
+  // Si el valor ya no existe entre las opciones, vuelve a "todos"
+  select.value = options.some((o) => o.value === value) ? value : '';
+  select.classList.toggle('is-active', Boolean(select.value));
+}
+
+function renderFilters(state) {
+  syncFilterSelect(qs('#filter-assignee'), [
+    { value: '', label: 'Todos los desarrolladores' },
+    { value: UNASSIGNED, label: 'Sin asignar' },
+    ...getAssigneeOptions(state).map((name) => ({ value: name, label: name })),
+  ], state.assigneeFilter);
+
+  syncFilterSelect(qs('#filter-category'), [
+    { value: '', label: 'Todas las categorías' },
+    ...state.catalog.categories,
+  ], state.categoryFilter);
+
+  qs('#clear-filters').hidden = !hasActiveFilters(state);
+}
+
 export function renderBugList(state) {
   const section = qs('#bugs-section');
   const sprint = getSelectedSprint(state);
@@ -66,6 +98,8 @@ export function renderBugList(state) {
   for (const btn of qsa('#filter [data-filter]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.filter === state.filter));
   }
+
+  renderFilters(state);
 
   const bugs = getVisibleBugs(state);
   const total = getScopeBugs(state).length;

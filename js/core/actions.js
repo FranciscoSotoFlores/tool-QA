@@ -27,12 +27,19 @@ function setPending(id, on) {
 
 export function selectView(view) {
   const state = store.get();
-  const valid = view === 'overview' || getSprintById(state, view);
-  store.set({ selected: valid ? view : 'overview', query: '', filter: 'all' });
+  // Mientras se cargan los datos no se puede validar el sprint: se acepta y
+  // loadData() lo corrige a 'overview' si al final no existe.
+  const valid = view === 'overview' || state.status !== 'ready' || getSprintById(state, view);
+  store.set({ selected: valid ? view : 'overview', ...CLEAR_FILTERS });
 }
+
+const CLEAR_FILTERS = Object.freeze({ query: '', filter: 'all', assigneeFilter: '', categoryFilter: '' });
 
 export const setFilter = (filter) => store.set({ filter });
 export const setQuery = (query) => store.set({ query });
+export const setAssigneeFilter = (assigneeFilter) => store.set({ assigneeFilter });
+export const setCategoryFilter = (categoryFilter) => store.set({ categoryFilter });
+export const clearFilters = () => store.set(CLEAR_FILTERS);
 
 /* Carga ----------------------------------------------------------------- */
 
