@@ -57,13 +57,6 @@ export function openBugForm({ sprintId, bug = null, catalog }) {
   const picker = createImagePicker({ existing: bug?.images ?? [] });
   const alert = createFormAlert();
 
-  // El estado "resuelto" solo se edita en bugs existentes: un bug nuevo nace pendiente.
-  const resolved = isEdit && h('label', { class: 'switch' },
-    h('input', { type: 'checkbox', name: 'resolved', checked: bug.resolved }),
-    h('span', { class: 'switch__track', 'aria-hidden': 'true' }),
-    h('span', {}, 'Marcar como resuelto'),
-  );
-
   // field() enlaza label/aria con el textarea; luego se envuelve en el editor
   const descriptionField = field({
     label: 'Descripción / observaciones',
@@ -88,7 +81,6 @@ export function openBugForm({ sprintId, bug = null, catalog }) {
         h('span', { class: 'field__label' }, 'Evidencias', h('span', { class: 'field__optional' }, ' (opcional)')),
         picker.element,
       ),
-      resolved,
     ),
     h('div', { class: 'modal__footer' },
       cancelButton(() => modal.close()),
@@ -119,7 +111,7 @@ export function openBugForm({ sprintId, bug = null, catalog }) {
 
     const images = picker.getValue();
     const payload = isEdit
-      ? { ...data, resolved: form.elements.resolved.checked, ...images }
+      ? { ...data, ...images }
       : { ...data, sprintId, newImages: images.newImages };
 
     setSubmitting(form, modal, true);

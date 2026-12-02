@@ -11,10 +11,10 @@
  */
 import { store } from './core/store.js';
 import * as actions from './core/actions.js';
-import { getBugById, getSelectedSprint, getSprintById, getBugsBySprint } from './core/selectors.js';
-import { debounce, qs } from './utils/dom.js';
+import { getBugById, getSelectedSprint, getSprintById, getBugsBySprint, isQa } from './core/selectors.js';
+import { debounce, h, icon, qs } from './utils/dom.js';
 import { pluralize } from './utils/format.js';
-import { getCategoryLabel } from './domain/models.js';
+import { getAvailableTransitions, getCategoryLabel, ROLES } from './domain/models.js';
 import { renderSidebar, sprintHref } from './views/sidebar.js';
 import { renderHeader } from './views/header.js';
 import { renderStats } from './views/statsPanel.js';
@@ -26,6 +26,7 @@ import { confirmDialog } from './ui/confirm.js';
 import { openSprintForm } from './ui/sprintForm.js';
 import { openBugForm } from './ui/bugForm.js';
 import { openBugDetail } from './ui/bugDetail.js';
+import { runTransition } from './ui/transitionDialog.js';
 import { openSettings } from './ui/settingsForm.js';
 import { injectIconSprite } from './ui/icons.js';
 
@@ -61,11 +62,11 @@ function memo(render, deps) {
 }
 
 const renderers = {
-  sidebar: memo(renderSidebar, (s) => [s.status, s.sprints, s.bugs, s.selected]),
-  header: memo(renderHeader, (s) => [s.status, s.sprints, s.bugs, s.selected, s.error]),
+  sidebar: memo(renderSidebar, (s) => [s.status, s.sprints, s.bugs, s.selected, s.me]),
+  header: memo(renderHeader, (s) => [s.status, s.sprints, s.bugs, s.selected, s.error, s.me]),
   stats: memo(renderStats, (s) => [s.status, s.sprints, s.bugs, s.selected]),
   bugs: memo(renderBugList, (s) => [
-    s.status, s.bugs, s.catalog, s.selected, s.filter, s.query, s.assigneeFilter, s.categoryFilter, s.pendingIds,
+    s.status, s.bugs, s.catalog, s.me, s.selected, s.filter, s.statusFilter, s.query, s.assigneeFilter, s.categoryFilter, s.pendingIds,
   ]),
 };
 
@@ -76,7 +77,29 @@ function renderConnectionBadge(state) {
   badge.title = 'Datos sincronizados con Google Sheets';
 }
 
+/** Usuario conectado + rol en <body data-role> (la CSS oculta lo que es solo de QA). */
+let lastMe;
+function renderUser({ me }) {
+  if (me === lastMe) return;
+  lastMe = me;
+  document.body.dataset.role = me?.role ?? '';
+  const chip = qs('#user-chip');
+  chip.hidden = !me;
+  if (!me) return chip.replaceChildren();
+  chip.classList.toggle('user-chip--warning', me.legacy);
+  chip.title = me.legacy
+    ? 'Estás usando el token compartido antiguo. Pide tu token personal y cámbialo en Configuración.'
+    : `Conectado como ${me.name} (${ROLES[me.role]}). Clic para cambiar de token.`;
+  chip.setAttribute('aria-label', chip.title);
+  chip.replaceChildren(
+    icon(me.legacy ? 'alert' : 'user'),
+    h('span', { class: 'user-chip__name' }, me.legacy ? 'Token compartido' : me.name.split(' ').slice(0, 2).join(' ')),
+    h('span', { class: 'user-chip__role' }, ROLES[me.role]),
+  );
+}
+
 store.subscribe((state) => {
+  renderUser(state);
   Object.values(renderers).forEach((render) => render(state));
   renderConnectionBadge(state);
   const hash = hashForView(state.selected);
@@ -115,12 +138,11 @@ const ACTIONS = {
     const sprint = getSelectedSprint(store.get());
     if (sprint) openBugForm({ sprintId: sprint.id, catalog: store.get().catalog });
   },
-  'open-bug': withBug((bug) => openBugDetail(bug, {
+  'open-bug': withBug((bug) => openBugDetail(bug.id, {
     sprintName: getSprintById(store.get(), bug.sprintId)?.name ?? '',
     categoryLabel: getCategoryLabel(store.get().catalog, bug.category),
     onEdit: (b) => ACTIONS['edit-bug'](b.id),
     onDelete: (b) => run(ACTIONS['delete-bug'], b.id),
-    onToggle: (b) => actions.toggleBugResolved(b.id),
   })),
   'edit-bug': withBug((bug) => openBugForm({ sprintId: bug.sprintId, bug, catalog: store.get().catalog })),
   'delete-bug': withBug(async (bug) => {
@@ -132,14 +154,21 @@ const ACTIONS = {
       onConfirm: () => actions.removeBug(bug.id),
     });
   }),
-  'toggle-bug': (id) => actions.toggleBugResolved(id),
+  transition: (id, { transition }) => {
+    const state = store.get();
+    const bug = getBugById(state, id);
+    const t = bug && getAvailableTransitions(bug, state.me).find((x) => x.key === transition);
+    if (t) return runTransition(bug, t);
+  },
 };
 
 const CONNECTION_ACTIONS = new Set(['open-settings', 'retry']);
+/** Acciones que el backend solo permite a QA (la interfaz además las oculta). */
+const QA_ACTIONS = new Set(['new-sprint', 'edit-sprint', 'delete-sprint', 'new-bug', 'edit-bug', 'delete-bug']);
 
-async function run(handler, id) {
+async function run(handler, id, data = {}) {
   try {
-    await handler(id);
+    await handler(id, data);
   } catch (err) {
     toast(err.message, { type: 'error' });
   }
@@ -160,7 +189,11 @@ document.addEventListener('click', (e) => {
     else if (status === 'error') toast('No hay conexión con Google Sheets. Reintenta o revisa la configuración.', { type: 'error' });
     return;
   }
-  run(handler, trigger.dataset.id);
+  if (QA_ACTIONS.has(action) && !isQa(store.get())) {
+    toast('Solo QA puede hacer esto.', { type: 'error' });
+    return;
+  }
+  run(handler, trigger.dataset.id, { ...trigger.dataset });
 });
 
 /* Controles persistentes de la sección de bugs --------------------------- */
@@ -171,6 +204,7 @@ qs('#filter').addEventListener('click', (e) => {
   const button = e.target.closest('[data-filter]');
   if (button) actions.setFilter(button.dataset.filter);
 });
+qs('#filter-status').addEventListener('change', (e) => actions.setStatusFilter(e.target.value));
 qs('#filter-assignee').addEventListener('change', (e) => actions.setAssigneeFilter(e.target.value));
 qs('#filter-category').addEventListener('change', (e) => actions.setCategoryFilter(e.target.value));
 qs('#clear-filters').addEventListener('click', () => {

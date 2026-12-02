@@ -1,8 +1,8 @@
 /** Cabecera de la vista actual + indicadores (KPIs). */
 import { h, icon, qs } from '../utils/dom.js';
 import { daysBetween, formatDate, formatPercent, pluralize, todayISO } from '../utils/format.js';
-import { getSprintStatus } from '../domain/models.js';
-import { getScopeStats, getSelectedSprint } from '../core/selectors.js';
+import { getSprintStatus, STATUSES } from '../domain/models.js';
+import { getInboxBugs, getScopeStats, getSelectedSprint, isQa } from '../core/selectors.js';
 import { sprintStatusBadge } from '../ui/badges.js';
 
 function emptyState({ iconName, title, text, action }) {
@@ -29,7 +29,7 @@ function renderLoading(root, kpis) {
   root.replaceChildren(h('div', { class: 'view-header__text', style: 'width:100%' },
     h('div', { class: 'skeleton', style: 'height:2rem;width:40%' }),
     h('div', { class: 'skeleton', style: 'height:1rem;width:25%' })));
-  kpis.replaceChildren(...[1, 2, 3, 4].map(() => h('div', { class: 'card kpi' }, h('div', { class: 'skeleton', style: 'height:3.5rem' }))));
+  kpis.replaceChildren(...[1, 2, 3, 4, 5].map(() => h('div', { class: 'card kpi' }, h('div', { class: 'skeleton', style: 'height:3.5rem' }))));
 }
 
 export function renderHeader(state) {
@@ -43,7 +43,7 @@ export function renderHeader(state) {
     root.replaceChildren(emptyState({
       iconName: 'settings',
       title: 'Conecta con Google Sheets',
-      text: 'Todos los sprints, bugs y evidencias se guardan en Google Sheets. Ingresa la URL de la Web App y tu token de acceso para empezar.',
+      text: 'Todos los sprints, bugs y evidencias se guardan en Google Sheets. Ingresa la URL de la Web App y tu token personal de acceso para empezar.',
       action: h('button', { class: 'btn btn--primary', type: 'button', 'data-action': 'open-settings' }, icon('settings'), 'Configurar conexión'),
     }));
     return;
@@ -64,12 +64,18 @@ export function renderHeader(state) {
 
   if (!state.sprints.length) {
     kpis.replaceChildren();
-    root.replaceChildren(emptyState({
-      iconName: 'calendar',
-      title: 'Crea tu primer sprint',
-      text: 'Los bugs se organizan por sprint. Define un nombre y sus fechas de inicio y fin para empezar a reportar.',
-      action: h('button', { class: 'btn btn--primary', type: 'button', 'data-action': 'new-sprint' }, icon('plus'), 'Nuevo sprint'),
-    }));
+    root.replaceChildren(isQa(state)
+      ? emptyState({
+        iconName: 'calendar',
+        title: 'Crea tu primer sprint',
+        text: 'Los bugs se organizan por sprint. Define un nombre y sus fechas de inicio y fin para empezar a reportar.',
+        action: h('button', { class: 'btn btn--primary', type: 'button', 'data-action': 'new-sprint' }, icon('plus'), 'Nuevo sprint'),
+      })
+      : emptyState({
+        iconName: 'calendar',
+        title: 'Aún no hay sprints',
+        text: 'Cuando QA cree un sprint y reporte bugs, aparecerán aquí.',
+      }));
     return;
   }
 
@@ -79,10 +85,14 @@ export function renderHeader(state) {
 }
 
 function overviewHeader(state) {
+  const inbox = getInboxBugs(state, state.bugs).length;
+  const inboxText = state.me?.role === 'qa' ? 'por verificar' : 'asignados por atender';
   return h('div', { class: 'view-header__text' },
     h('h1', { class: 'view-header__title' }, 'Resumen general'),
     h('div', { class: 'view-header__meta' },
-      h('span', {}, `${pluralize(state.sprints.length, 'sprint')} · ${pluralize(state.bugs.length, 'bug')} reportados`)),
+      h('span', {}, `${pluralize(state.sprints.length, 'sprint')} · ${pluralize(state.bugs.length, 'bug')} reportados`),
+      state.me && h('span', { class: `meta-item inbox-note${inbox ? ' inbox-note--active' : ''}` },
+        icon('inbox'), `Tu bandeja: ${pluralize(inbox, 'bug')} ${inboxText}`)),
   );
 }
 
@@ -96,7 +106,7 @@ function sprintHeader(sprint) {
         h('span', { class: 'meta-item' }, icon('clock'), sprintTiming(sprint)),
       ),
     ),
-    h('div', { class: 'view-header__actions' },
+    h('div', { class: 'view-header__actions qa-only' },
       h('button', { class: 'btn btn--secondary', type: 'button', 'data-action': 'edit-sprint', 'data-id': sprint.id }, icon('edit'), 'Editar'),
       h('button', { class: 'btn btn--danger-ghost', type: 'button', 'data-action': 'delete-sprint', 'data-id': sprint.id }, icon('trash'), 'Eliminar'),
     ),
@@ -109,12 +119,13 @@ function kpiTiles(stats) {
     h('span', { class: 'kpi__value' }, value),
     foot,
   );
+  const percent = Math.round(stats.rate * 100);
+  const FOOT = { pending: 'sin iniciar', in_progress: 'en desarrollo', in_review: 'esperan a QA', resolved: 'verificados por QA' };
   return [
-    tile('Total de bugs', stats.total, h('span', { class: 'kpi__foot' }, 'reportados')),
-    tile('Pendientes', stats.pending, h('span', { class: 'kpi__foot' }, 'por resolver'), 'pending'),
-    tile('Resueltos', stats.resolved, h('span', { class: 'kpi__foot' }, 'solucionados'), 'resolved'),
-    tile('Tasa de resolución', formatPercent(stats.rate),
-      h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': Math.round(stats.rate * 100), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Tasa de resolución' },
-        h('div', { class: 'progress__bar', style: `width:${Math.round(stats.rate * 100)}%` }))),
+    tile('Total de bugs', stats.total, h('div', { class: 'kpi__foot-group' },
+      h('span', { class: 'kpi__foot' }, `${formatPercent(stats.rate)} resueltos`),
+      h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': percent, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Tasa de resolución' },
+        h('div', { class: 'progress__bar', style: `width:${percent}%` })))),
+    ...STATUSES.map((st) => tile(st.short, stats.byStatus[st.value], h('span', { class: 'kpi__foot' }, FOOT[st.value]), st.value)),
   ];
 }

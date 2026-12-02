@@ -95,9 +95,17 @@
   --color-danger-text: #b42324;
   --color-danger-soft: #fcebeb;
 
+  /* "Por verificar" (esperando a QA) */
+  --color-review: #c2489b;
+  --color-review-text: #9b2f78;
+  --color-review-soft: #f9e9f4;
+
   /* Gráficos --------------------------------------------------------------- */
+  /* Estados del flujo, en orden fijo (validados para daltonismo en claro y oscuro) */
   --chart-resolved: #0aac23;
   --chart-pending: #f18a59;
+  --chart-progress: #257de0;
+  --chart-review: #c2489b;
   --chart-series: #257de0;
   --chart-grid: #e7e7e7;
   --chart-axis: #c2c2c2;
@@ -132,6 +140,12 @@
     --color-warning-soft: #36231a;
     --color-danger-text: #f07a7a;
     --color-danger-soft: #361a1a;
+    --color-review: #d55fae;
+    --color-review-text: #e68cc7;
+    --color-review-soft: #35182c;
+    --chart-pending: #e97c48;
+    --chart-progress: #338ced;
+    --chart-review: #d55fae;
     --chart-series: #338ced;
     --chart-grid: #303030;
     --chart-axis: #474747;
@@ -163,6 +177,12 @@
   --color-warning-soft: #36231a;
   --color-danger-text: #f07a7a;
   --color-danger-soft: #361a1a;
+  --color-review: #d55fae;
+  --color-review-text: #e68cc7;
+  --color-review-soft: #35182c;
+  --chart-pending: #e97c48;
+  --chart-progress: #338ced;
+  --chart-review: #d55fae;
   --chart-series: #338ced;
   --chart-grid: #303030;
   --chart-axis: #474747;

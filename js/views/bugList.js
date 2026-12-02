@@ -3,55 +3,81 @@ import { h, icon, qs, qsa } from '../utils/dom.js';
 import { formatDateTime, formatTimestampDate } from '../utils/format.js';
 import { toPlainText } from '../utils/richText.js';
 import {
-  getAssigneeOptions, getScopeBugs, getSelectedSprint, getVisibleBugs, hasActiveFilters, UNASSIGNED,
+  getAssigneeOptions, getInboxBugs, getScopeBugs, getSelectedSprint, getVisibleBugs, hasActiveFilters, OPEN_STATUSES, UNASSIGNED,
 } from '../core/selectors.js';
 import { categoryBadge, severityBadge, statusBadge } from '../ui/badges.js';
-import { getCategoryLabel } from '../domain/models.js';
+import { bugStatus, getAvailableTransitions, getCategoryLabel, isInInbox, STATUSES } from '../domain/models.js';
 
 const EXCERPT_LENGTH = 180;
 
-function bugCard(bug, busy, catalog) {
+/** Acción principal visible en la tarjeta para el usuario actual (si la hay). */
+function quickAction(bug, me, busy) {
+  const transitions = getAvailableTransitions(bug, me);
+  if (me?.role === 'dev') {
+    const t = transitions.find((x) => x.key === 'start') ?? transitions.find((x) => x.key === 'submit');
+    return t && h('button', {
+      class: `btn btn--secondary btn--sm${busy ? ' is-loading' : ''}`, type: 'button', disabled: busy,
+      'data-action': 'transition', 'data-id': bug.id, 'data-transition': t.key,
+    }, icon(t.icon), t.label);
+  }
+  if (me?.role === 'qa' && bugStatus(bug) === 'in_review') {
+    return h('button', { class: 'btn btn--secondary btn--sm', type: 'button', 'data-action': 'open-bug', 'data-id': bug.id },
+      icon('eye'), 'Verificar');
+  }
+  return null;
+}
+
+function bugCard(bug, state) {
   const excerpt = toPlainText(bug.description);
-  return h('li', { class: 'bug-card', dataset: { resolved: String(bug.resolved) } },
-    h('button', {
-      class: 'check-toggle', type: 'button', role: 'checkbox',
-      'aria-checked': String(bug.resolved),
-      'aria-label': bug.resolved ? `Reabrir "${bug.title}"` : `Marcar "${bug.title}" como resuelto`,
-      title: bug.resolved ? 'Marcar como pendiente' : 'Marcar como resuelto',
-      'data-action': 'toggle-bug', 'data-id': bug.id,
-      disabled: busy,
-    }, icon('check')),
+  const status = bugStatus(bug);
+  const busy = state.pendingIds.has(bug.id);
+  const action = quickAction(bug, state.me, busy);
+  return h('li', { class: 'bug-card', dataset: { status, inbox: String(isInInbox(bug, state.me)) } },
     h('div', { class: 'bug-card__main' },
       h('button', { class: 'bug-card__title', type: 'button', 'data-action': 'open-bug', 'data-id': bug.id }, bug.title),
       excerpt && h('p', { class: 'bug-card__excerpt' },
         excerpt.length > EXCERPT_LENGTH ? `${excerpt.slice(0, EXCERPT_LENGTH)}…` : excerpt),
       h('div', { class: 'bug-card__meta' },
-        statusBadge(bug.resolved),
+        statusBadge(status),
         severityBadge(bug.severity),
-        categoryBadge(getCategoryLabel(catalog, bug.category)),
+        categoryBadge(getCategoryLabel(state.catalog, bug.category)),
         h('span', { class: 'meta-item', title: 'Asignado a' }, icon('user'), bug.assignee || 'Sin asignar'),
         h('span', { class: 'meta-item', title: formatDateTime(bug.createdAt) }, icon('calendar'), `Reportado ${formatTimestampDate(bug.createdAt)}`),
-        bug.resolved && bug.resolvedAt && h('span', { class: 'meta-item', title: formatDateTime(bug.resolvedAt) }, icon('check'), `Resuelto ${formatTimestampDate(bug.resolvedAt)}`),
+        status === 'resolved' && bug.resolvedAt && h('span', { class: 'meta-item', title: formatDateTime(bug.resolvedAt) }, icon('check'), `Resuelto ${formatTimestampDate(bug.resolvedAt)}`),
+        bug.reopenCount > 0 && h('span', { class: 'meta-item meta-item--danger', title: 'Veces que QA lo devolvió' }, icon('refresh'), `Reabierto ×${bug.reopenCount}`),
         bug.images?.length > 0 && h('span', { class: 'meta-item' }, icon('image'), bug.images.length),
       ),
+      action && h('div', { class: 'bug-card__quick' }, action),
     ),
     h('div', { class: 'bug-card__actions' },
       h('button', { class: 'btn btn--ghost btn--icon btn--sm', type: 'button', 'aria-label': `Ver detalle de "${bug.title}"`, title: 'Ver detalle', 'data-action': 'open-bug', 'data-id': bug.id }, icon('eye')),
-      h('button', { class: 'btn btn--ghost btn--icon btn--sm', type: 'button', 'aria-label': `Editar "${bug.title}"`, title: 'Editar', 'data-action': 'edit-bug', 'data-id': bug.id }, icon('edit')),
-      h('button', { class: 'btn btn--danger-ghost btn--icon btn--sm', type: 'button', 'aria-label': `Eliminar "${bug.title}"`, title: 'Eliminar', 'data-action': 'delete-bug', 'data-id': bug.id }, icon('trash')),
+      h('button', { class: 'btn btn--ghost btn--icon btn--sm qa-only', type: 'button', 'aria-label': `Editar "${bug.title}"`, title: 'Editar', 'data-action': 'edit-bug', 'data-id': bug.id }, icon('edit')),
+      h('button', { class: 'btn btn--danger-ghost btn--icon btn--sm qa-only', type: 'button', 'aria-label': `Eliminar "${bug.title}"`, title: 'Eliminar', 'data-action': 'delete-bug', 'data-id': bug.id }, icon('trash')),
     ),
   );
 }
 
 function emptyList(state) {
+  if (state.filter === 'mine' && !hasOtherFilters(state)) {
+    return h('li', { class: 'card empty-state' },
+      h('div', { class: 'empty-state__icon' }, icon('inbox')),
+      h('h3', { class: 'empty-state__title' }, 'Tu bandeja está vacía'),
+      h('p', {}, state.me?.role === 'qa'
+        ? 'No hay correcciones esperando verificación en este sprint.'
+        : 'No tienes bugs pendientes ni en progreso en este sprint.'),
+    );
+  }
   const hasAny = getScopeBugs(state).length > 0;
   return h('li', { class: 'card empty-state' },
     h('div', { class: 'empty-state__icon' }, icon(hasAny ? 'search' : 'bug')),
     h('h3', { class: 'empty-state__title' }, hasAny ? 'Sin resultados' : 'Sin bugs en este sprint'),
     h('p', {}, hasAny ? 'Prueba con otro término de búsqueda o filtro.' : '¡Buen trabajo! O aún no se ha reportado nada.'),
-    !hasAny && h('button', { class: 'btn btn--primary', type: 'button', 'data-action': 'new-bug' }, icon('plus'), 'Reportar bug'),
+    !hasAny && h('button', { class: 'btn btn--primary qa-only', type: 'button', 'data-action': 'new-bug' }, icon('plus'), 'Reportar bug'),
   );
 }
+
+const hasOtherFilters = (state) =>
+  Boolean(state.statusFilter || state.query.trim() || state.assigneeFilter || state.categoryFilter);
 
 /**
  * Rellena un <select> de filtro solo si cambian sus opciones (no se pierde el
@@ -69,6 +95,12 @@ function syncFilterSelect(select, options, value) {
 }
 
 function renderFilters(state) {
+  syncFilterSelect(qs('#filter-status'), [
+    { value: '', label: 'Todos los estados' },
+    { value: OPEN_STATUSES, label: 'Abiertos (sin resolver)' },
+    ...STATUSES.map((st) => ({ value: st.value, label: st.label })),
+  ], state.statusFilter);
+
   syncFilterSelect(qs('#filter-assignee'), [
     { value: '', label: 'Todos los desarrolladores' },
     { value: UNASSIGNED, label: 'Sin asignar' },
@@ -100,12 +132,16 @@ export function renderBugList(state) {
   }
 
   renderFilters(state);
+  const inbox = getInboxBugs(state).length;
+  const inboxCount = qs('#inbox-count');
+  inboxCount.textContent = inbox;
+  inboxCount.hidden = !inbox;
 
   const bugs = getVisibleBugs(state);
   const total = getScopeBugs(state).length;
   qs('#bugs-title').textContent = bugs.length === total ? `Bugs (${total})` : `Bugs (${bugs.length} de ${total})`;
 
   qs('#bug-list').replaceChildren(...(bugs.length
-    ? bugs.map((bug) => bugCard(bug, state.pendingIds.has(bug.id), state.catalog))
+    ? bugs.map((bug) => bugCard(bug, state))
     : [emptyList(state)]));
 }

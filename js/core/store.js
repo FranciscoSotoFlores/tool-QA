@@ -22,9 +22,11 @@ export const store = createStore({
   error: null,
   sprints: [],
   bugs: [],
-  catalog: { developers: [], categories: [] }, // desarrolladores y categorías (del backend)
+  me: null,             // usuario autenticado { id, name, role: 'qa'|'dev', legacy }
+  catalog: { developers: [], qa: [], categories: [] }, // del backend
   selected: 'overview', // 'overview' | sprintId
-  filter: 'all',        // all | pending | resolved
+  filter: 'all',        // all | mine (Mi bandeja)
+  statusFilter: '',     // '' = todos | 'open' | pending | in_progress | in_review | resolved
   query: '',
   assigneeFilter: '',   // '' = todos | UNASSIGNED | nombre del dev
   categoryFilter: '',   // '' = todas | valor de categoría

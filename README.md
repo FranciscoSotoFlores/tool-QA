@@ -1,6 +1,6 @@
 # QA Tracker
 
-App web minimalista y responsive para que QA gestione los **bugs por sprint**.
+App web minimalista y responsive para gestionar los **bugs por sprint** entre QA y desarrollo.
 Hecha con HTML, CSS y JavaScript (módulos ES), sin frameworks ni proceso de build.
 Se publica en **GitHub Pages** y guarda los datos en **Google Sheets** (las imágenes de evidencia van a **Google Drive**).
 
@@ -9,12 +9,24 @@ Se publica en **GitHub Pages** y guarda los datos en **Google Sheets** (las imá
 - **Sprints**: crear, editar y eliminar (nombre + fecha de inicio + fecha de fin). Muestran su estado: *Planificado*, *En curso* o *Finalizado*.
 - **Bugs por sprint**: crear, editar, eliminar y listar.
   - Título, **categoría** (Frontend, Backend, Base de datos…), severidad (Baja / Media / Alta / Crítica) y descripción u observaciones en **texto libre o listas** (viñetas `- ` o pasos `1. `; Enter continúa la lista). Los tres son obligatorios.
-  - **Asignado a** (opcional): desarrollador responsable, elegido de una lista. También se puede buscar por su nombre.
+  - **Asignado a** (opcional): desarrollador responsable, elegido de la lista de usuarios Dev activos. También se puede buscar por su nombre.
   - **Varias imágenes** de evidencia: botón, arrastrar y soltar, o **pegar una captura con Ctrl+V**. Se comprimen en el navegador antes de subirlas.
-  - Todo bug nace **pendiente**. QA lo marca como **resuelto** con un clic. Se guardan la fecha de reporte, la de última actualización y la de resolución.
-- **Búsqueda** y **filtro** (Todos / Pendientes / Resueltos).
-- **Indicadores**: total, pendientes, resueltos y tasa de resolución, por sprint y en general.
-- **Gráficos SVG** (sin librerías): dona de resueltos frente a pendientes, barras por severidad y barras apiladas por sprint. Tienen tooltip, se pueden usar con teclado y traen una tabla de datos accesible.
+  - Se guardan quién lo reportó, la fecha de reporte, la de última actualización y la de resolución.
+- **Usuarios y roles** con **token personal**: cada persona entra con su propio token, que la identifica y define lo que puede hacer.
+
+  | Rol | Puede |
+  |---|---|
+  | **QA** (Juan Pablo) | Crear, editar y eliminar sprints y bugs. Asignar. Aprobar, rechazar o reabrir bugs. Comentar. |
+  | **Dev** (Victor, Daniel, Henry, Francisco) | Iniciar sus bugs (o tomar uno sin asignar), enviarlos a verificación con una observación y comentar. |
+
+- **Flujo de estados**: `Pendiente → En progreso → Por verificar → Resuelto`.
+  - El dev pulsa **Iniciar** y después **Enviar a QA** con una observación opcional (qué corrigió y dónde probarlo).
+  - QA **aprueba** el bug (pasa a resuelto) o lo **rechaza** con un motivo obligatorio (vuelve a pendiente). También puede **reabrir** un bug resuelto. Cada rechazo o reapertura suma al contador **Reabierto ×N**.
+- **Historial de actividad** en el detalle de cada bug: quién hizo qué y cuándo, cambios de estado, observaciones y **comentarios**.
+- **Mi bandeja**: lo que espera una acción tuya (dev: sus bugs pendientes o en progreso; QA: lo que está por verificar). Tiene un contador en la lista y en cada sprint del menú lateral.
+- **Búsqueda** y **filtros** por estado, desarrollador y categoría.
+- **Indicadores**: total y tasa de resolución, más pendientes, en progreso, por verificar y resueltos, por sprint y en general.
+- **Gráficos SVG** (sin librerías): dona por estado, barras por severidad y barras apiladas por sprint. Tienen tooltip, se pueden usar con teclado y traen una tabla de datos accesible. Los colores de los estados están validados para personas con daltonismo.
 - Tema **claro/oscuro** y diseño **responsive** (en móvil la lista de sprints pasa a un menú lateral).
 - **Todos los datos viven en Google Sheets/Drive.** En el navegador solo se recuerdan el tema y la conexión (URL + token).
 
@@ -67,15 +79,17 @@ tool-QA/
 1. En la barra superior del editor, elige la función **`setup`** en el desplegable y pulsa **▶ Ejecutar**.
 2. Google te pedirá **permisos** (Sheets y Drive): *Revisar permisos → elige tu cuenta → Permitir*.
    - Si aparece "Google no ha verificado esta app": *Configuración avanzada → Ir a QA Tracker API (no seguro)*. Es normal, porque el script es tuyo.
-3. Abre **Registro de ejecución**. Verás algo así:
-   ```
-   ✅ Configuración completada.
-   📁 Carpeta de evidencias: https://drive.google.com/…
-   🔑 API_TOKEN (pégalo en ⚙ Configuración de la app): 3f9a…
-   ```
-4. **Copia el `API_TOKEN`** y guárdalo en un lugar seguro.
+3. `setup()` crea las hojas **Sprints**, **Bugs**, **Usuarios** e **Historial**, y la carpeta **"QA Tracker - Evidencias"** en tu Drive.
 
-`setup()` crea las hojas **Sprints** y **Bugs** con sus encabezados, la carpeta **"QA Tracker - Evidencias"** en tu Drive y el token de acceso.
+### 3b. Generar el token de cada persona
+
+1. Vuelve a la hoja de cálculo y **recárgala** (F5). Aparece el menú **QA Tracker**.
+2. Abre la hoja **Usuarios**. Ya trae a Juan Pablo (QA) y a los cuatro devs.
+3. Haz clic en la fila de una persona → **QA Tracker → Generar token para el usuario seleccionado**.
+4. Copia el token que aparece y **envíaselo a esa persona por un canal privado**. No se vuelve a mostrar: en la hoja solo queda su hash.
+5. Repite el paso para cada persona.
+
+Para sumar a alguien, agrega una fila con su **nombre**, el **rol** (`QA` o `Dev`) y **activo** = `SI`, y genera su token. Para quitarle el acceso, pon **activo** = `NO` o usa **Revocar token del usuario seleccionado**.
 
 ### 4. Implementar como Aplicación web
 
@@ -88,7 +102,7 @@ tool-QA/
    - Cuenta personal: `https://script.google.com/macros/s/…/exec`
    - Cuenta de Google Workspace: `https://script.google.com/a/macros/<tu-dominio>/s/…/exec` (también es válida).
 
-> Aunque el acceso diga "Cualquier usuario", sin el **token** nadie puede leer ni escribir datos.
+> Aunque el acceso diga "Cualquier usuario", sin un **token** válido nadie puede leer ni escribir datos.
 
 ### 5. Publicar en GitHub Pages
 
@@ -110,10 +124,10 @@ tool-QA/
 ### 6. Conectar la app con Google Sheets
 
 1. Abre la app publicada y pulsa **⚙ Configuración** (arriba a la derecha).
-2. La **URL de la Web App** ya viene precargada desde `js/config.js` (`defaultApiUrl`). Solo pega el **API_TOKEN**. Si cambias de implementación, actualiza esa URL.
-3. Pulsa **Probar conexión** y luego **Guardar y conectar**. Arriba debería aparecer la etiqueta **"Google Sheets"**.
+2. La **URL de la Web App** ya viene precargada desde `js/config.js` (`defaultApiUrl`). Solo pega **tu token personal**. Si cambias de implementación, actualiza esa URL.
+3. Pulsa **Probar conexión** (dice "Conectado como …") y luego **Guardar y conectar**. Arriba a la derecha aparece tu nombre y tu rol.
 
-La configuración se guarda **en cada navegador**: cada miembro del equipo QA debe hacer este paso una vez.
+La configuración se guarda **en cada navegador**: cada persona hace este paso una vez con **su** token.
 La URL no es secreta, por eso está en `js/config.js`. El token **nunca** va en el código.
 
 ### 7. Probar
@@ -129,8 +143,10 @@ La URL no es secreta, por eso está en `js/config.js`. El token **nunca** va en 
 | Tarea | Cómo hacerlo |
 |---|---|
 | Cambiar el código del backend | Edita `Code.gs` → **Implementar → Gestionar implementaciones → ✏ Editar → Versión: Nueva versión → Implementar**. Así la URL **no cambia**. |
-| Agregar o quitar desarrolladores o categorías | Edita `CATALOG` al inicio de `Code.gs` y publica una **nueva versión** de la implementación. La app los toma sola al recargar, sin tocar GitHub. Los bugs ya asignados conservan su nombre aunque saques a esa persona de la lista. |
-| Revocar el acceso (token filtrado) | Ejecuta `rotateToken()` en Apps Script y reparte el nuevo token. |
+| Agregar o quitar personas, o cambiar su rol | En la hoja **Usuarios** (ver paso 3b). La lista de desarrolladores de la app son los usuarios **Dev** con activo = `SI`. Los bugs ya asignados conservan su nombre. No hace falta publicar una versión nueva. |
+| Agregar o quitar categorías | Edita `CATEGORIES` al inicio de `Code.gs` y publica una **nueva versión**. |
+| Token filtrado o perdido | Selecciona a la persona en **Usuarios** → **QA Tracker → Generar token** (el anterior deja de funcionar) y entrégale el nuevo. |
+| Token compartido antiguo | Mientras exista, entra como QA ("Token compartido", con aviso en la app). Cuando todos usen su token: **QA Tracker → Desactivar token compartido**. |
 | Copia de seguridad | *Archivo → Crear una copia* de la hoja. Las imágenes están en la carpeta de Drive. |
 | Probar en tu computadora | Sirve la carpeta con un servidor estático, por ejemplo `npx serve .` o la extensión *Live Server* de VS Code. Abrir `index.html` con doble clic **no funciona**, porque los módulos ES necesitan `http://`. |
 | Ver el sistema de diseño | Abre `/design-system.html`. |
@@ -138,12 +154,17 @@ La URL no es secreta, por eso está en `js/config.js`. El token **nunca** va en 
 ## Solución de problemas
 
 - **"No se pudo conectar con Google Apps Script"**: revisa que la URL termine en `/exec` (no en `/dev`) y que el acceso sea *Cualquier usuario*. Si usas una cuenta de **Google Workspace** (empresa), es posible que el administrador solo permita "Cualquier usuario de *tu dominio*". En ese caso la app no podrá llamar a la API desde GitHub Pages. Pide al administrador que habilite el acceso público para Apps Script o despliega el script con una cuenta personal.
-- **"Token de acceso inválido"**: copia el token de nuevo desde el registro de `setup()`, o ejecuta `rotateToken()`.
+- **"Token de acceso inválido o revocado"**: genera un token nuevo para esa persona desde el menú **QA Tracker**.
+- **"Tu acceso está desactivado"**: en la hoja **Usuarios**, la columna *activo* de esa persona está en `NO`.
+- **"Solo QA puede realizar esta acción"** o **"Este bug está asignado a…"**: el rol o la asignación no permiten esa acción. Los permisos se validan en el servidor.
+- **No veo el menú QA Tracker**: recarga la hoja después de pegar el nuevo `Code.gs`.
 - **Las imágenes no se ven**: algunos dominios de Workspace bloquean compartir "cualquiera con el enlace". Pide permiso al administrador o usa una cuenta personal para el script.
 - **Cambié `Code.gs` y no se aplica**: tienes que publicar una **nueva versión** de la implementación (ver Mantenimiento).
 
 ## Seguridad
 
 - Todo el texto del usuario se pinta con `textContent` y nodos DOM (nunca con `innerHTML`), así que no hay riesgo de XSS.
-- El token viaja en el **cuerpo** de la petición, no en la URL, y solo se guarda en el navegador de cada usuario.
+- Cada persona tiene su **propio token**. En la hoja solo se guarda su **hash SHA-256**, así que quien vea la hoja no puede usarlo.
+- El token viaja en el **cuerpo** de la petición, no en la URL, y solo se guarda en el navegador de su dueño.
+- Los **permisos por rol se validan en el backend**. La interfaz además oculta lo que el rol no puede hacer.
 - El backend valida todos los datos, usa `LockService` para que dos escrituras a la vez no se pisen y limita el tamaño y la cantidad de imágenes.

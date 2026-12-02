@@ -6,6 +6,7 @@ import { loadData } from '../core/actions.js';
 import { openModal } from './modal.js';
 import { cancelButton, createFormAlert, field, setSubmitting, submitButton } from './formKit.js';
 import { toast } from './toast.js';
+import { ROLES } from '../domain/models.js';
 
 // Acepta cuentas personales (/macros/s/…) y de Google Workspace (/a/macros/<dominio>/s/…)
 const APPS_SCRIPT_URL = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec\/?$/;
@@ -13,7 +14,7 @@ const APPS_SCRIPT_URL = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|m
 export function openSettings() {
   const current = getSettings();
   const apiUrl = h('input', { class: 'input', id: 'cfg-url', name: 'apiUrl', type: 'url', inputmode: 'url', placeholder: 'https://script.google.com/macros/s/…/exec', autocomplete: 'off', value: current.apiUrl });
-  const token = h('input', { class: 'input', id: 'cfg-token', name: 'token', type: 'password', placeholder: 'Token generado por setup()', autocomplete: 'off', value: current.token });
+  const token = h('input', { class: 'input', id: 'cfg-token', name: 'token', type: 'password', placeholder: 'Tu token personal', autocomplete: 'off', value: current.token });
   const alert = createFormAlert();
 
   const testButton = h('button', { class: 'btn btn--secondary', type: 'button' }, 'Probar conexión');
@@ -26,7 +27,7 @@ export function openSettings() {
         'a través de tu Web App de Apps Script.'),
       alert.el,
       field({ label: 'URL de la Web App', control: apiUrl, hint: 'Termina en /exec.' }),
-      field({ label: 'Token de acceso', control: token, hint: 'Es la llave de acceso; se recuerda en este navegador para no pedirla cada vez.' }),
+      field({ label: 'Token de acceso', control: token, hint: 'Es personal: te identifica y define lo que puedes hacer (QA o Dev). Pídelo al administrador; se recuerda en este navegador.' }),
     ),
     h('div', { class: 'modal__footer' },
       cancelButton(() => modal.close()),
@@ -42,8 +43,13 @@ export function openSettings() {
     return values;
   }
 
+  /** Devuelve el texto "Conectado como …" a partir del usuario que identifica el token. */
   async function test(values) {
-    await createRemoteAdapter({ url: values.apiUrl, token: values.token }).ping();
+    const { user } = await createRemoteAdapter({ url: values.apiUrl, token: values.token }).ping();
+    if (!user) return 'Conexión correcta';
+    return user.legacy
+      ? 'Conectado con el token compartido antiguo (QA)'
+      : `Conectado como ${user.name} (${ROLES[user.role] ?? user.role})`;
   }
 
   testButton.addEventListener('click', async () => {
@@ -51,8 +57,7 @@ export function openSettings() {
     try {
       const values = readValues();
       testButton.classList.add('is-loading');
-      await test(values);
-      toast('Conexión correcta', { type: 'success' });
+      toast(await test(values), { type: 'success' });
     } catch (err) {
       alert.show(err.message);
     } finally {
@@ -72,11 +77,11 @@ export function openSettings() {
     }
     setSubmitting(form, modal, true);
     try {
-      await test(values);
+      const message = await test(values);
       saveSettings(values);
       setSubmitting(form, modal, false);
       modal.close();
-      toast('Conectado a Google Sheets', { type: 'success' });
+      toast(message, { type: 'success' });
       loadData();
     } catch (err) {
       setSubmitting(form, modal, false);

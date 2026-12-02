@@ -67,5 +67,9 @@ export function createRemoteAdapter({ url, token }) {
     createBug: (input) => call('bugs.create', withUploads(input)),
     updateBug: (id, patch) => call('bugs.update', { id, ...withUploads(patch) }),
     deleteBug: (id) => call('bugs.delete', { id }),
+
+    transitionBug: (id, action, comment = '') => call('bugs.transition', { id, action, comment }),
+    commentBug: (id, comment) => call('bugs.comment', { id, comment }),
+    listHistory: (bugId) => call('history.list', { bugId }),
   };
 }

@@ -2,83 +2,176 @@
  * QA Tracker — Backend en Google Apps Script
  * ------------------------------------------------------------
  * Base de datos: la hoja de cálculo a la que está vinculado este script.
- *   - Hoja "Sprints": id | name | startDate | endDate | createdAt | updatedAt
- *   - Hoja "Bugs":    id | sprintId | title | description | severity | resolved | images | createdAt | updatedAt | resolvedAt | category | assignee
- *     (las columnas nuevas se agregan siempre al FINAL para no mover datos existentes;
- *      si faltan en la hoja, se crean solas en la primera llamada)
+ *   - "Sprints":   id | name | startDate | endDate | createdAt | updatedAt
+ *   - "Bugs":      id | sprintId | title | description | severity | resolved | images | createdAt | updatedAt
+ *                  | resolvedAt | category | assignee | status | reopenCount | reportedBy
+ *   - "Usuarios":  id | nombre | rol (QA/Dev) | activo (SI/NO) | tokenHash | tokenCreado
+ *   - "Historial": id | bugId | at | userId | userName | userRole | action | fromStatus | toStatus | comment
+ *   Las columnas nuevas se agregan siempre al FINAL y las hojas que falten se crean
+ *   solas en la primera llamada: no hay que migrar nada a mano.
  * Imágenes: carpeta de Google Drive "QA Tracker - Evidencias".
+ *
+ * Acceso: cada persona tiene su propio token (menú "QA Tracker" de la hoja).
+ * En la hoja solo se guarda el hash SHA-256 del token, nunca el token.
  *
  * API (POST, cuerpo JSON en texto plano):
  *   { "action": "bugs.create", "token": "…", "payload": { … } }
  * Respuesta:
  *   { "ok": true, "data": … }  |  { "ok": false, "error": { "code": "…", "message": "…" } }
- *
- * Pasos: ejecuta setup() una vez → copia el token del registro → implementa como Aplicación web.
  */
 
 const APP = Object.freeze({
   SHEETS: {
     sprints: { name: 'Sprints', headers: ['id', 'name', 'startDate', 'endDate', 'createdAt', 'updatedAt'] },
-    bugs: { name: 'Bugs', headers: ['id', 'sprintId', 'title', 'description', 'severity', 'resolved', 'images', 'createdAt', 'updatedAt', 'resolvedAt', 'category', 'assignee'] },
+    bugs: {
+      name: 'Bugs',
+      headers: ['id', 'sprintId', 'title', 'description', 'severity', 'resolved', 'images', 'createdAt', 'updatedAt',
+        'resolvedAt', 'category', 'assignee', 'status', 'reopenCount', 'reportedBy'],
+      normalize: normalizeBug_,
+    },
+    users: { name: 'Usuarios', headers: ['id', 'nombre', 'rol', 'activo', 'tokenHash', 'tokenCreado'] },
+    history: { name: 'Historial', headers: ['id', 'bugId', 'at', 'userId', 'userName', 'userRole', 'action', 'fromStatus', 'toStatus', 'comment'] },
   },
-  PROPS: { token: 'API_TOKEN', folderId: 'IMAGES_FOLDER_ID' },
+  PROPS: { token: 'API_TOKEN', legacyDisabled: 'LEGACY_TOKEN_DISABLED', folderId: 'IMAGES_FOLDER_ID' },
   FOLDER_NAME: 'QA Tracker - Evidencias',
   SEVERITIES: ['low', 'medium', 'high', 'critical'],
   DATE_FIELDS: ['startDate', 'endDate'],
-  LIMITS: { sprintName: 80, bugTitle: 200, bugDescription: 20000, imagesPerBug: 10, imageBytes: 8 * 1024 * 1024 },
+  LIMITS: { sprintName: 80, bugTitle: 200, bugDescription: 20000, comment: 2000, imagesPerBug: 10, imageBytes: 8 * 1024 * 1024 },
   LOCK_TIMEOUT_MS: 20000,
 });
 
-/**
- * Catálogos que usa la app (se envían en bootstrap). Edita aquí para agregar o
- * quitar desarrolladores o categorías y publica una nueva versión: la app se
- * actualiza sola, sin tocar GitHub.
- * Ojo: si renombras a un dev, los bugs ya asignados conservan el nombre anterior.
- */
-const CATALOG = Object.freeze({
-  developers: [
-    'Victor Manuel Toro',
-    'Daniel Fernando Gómez Ortiz',
-    'Henry Mogollon',
-    'Juan Pablo Jimenez Osorio',
-    'Francisco Soto',
-  ],
-  categories: [
-    { value: 'frontend', label: 'Frontend' },
-    { value: 'backend', label: 'Backend' },
-    { value: 'database', label: 'Base de datos' },
-    { value: 'api', label: 'API / Integraciones' },
-    { value: 'ui', label: 'UI / UX' },
-    { value: 'infra', label: 'Infraestructura / DevOps' },
-    { value: 'other', label: 'Otro' },
-  ],
-});
+/** Usuarios con los que se crea la hoja "Usuarios" la primera vez. Después se gestionan en la hoja. */
+const INITIAL_USERS = [
+  { name: 'Juan Pablo Jimenez Osorio', role: 'QA' },
+  { name: 'Victor Manuel Toro', role: 'Dev' },
+  { name: 'Daniel Fernando Gómez Ortiz', role: 'Dev' },
+  { name: 'Henry Mogollon', role: 'Dev' },
+  { name: 'Francisco Soto', role: 'Dev' },
+];
+
+/** Categorías de bug. Edita aquí y publica una nueva versión: la app se actualiza sola. */
+const CATEGORIES = [
+  { value: 'frontend', label: 'Frontend' },
+  { value: 'backend', label: 'Backend' },
+  { value: 'database', label: 'Base de datos' },
+  { value: 'api', label: 'API / Integraciones' },
+  { value: 'ui', label: 'UI / UX' },
+  { value: 'infra', label: 'Infraestructura / DevOps' },
+  { value: 'other', label: 'Otro' },
+];
 
 /* =========================================================================
- * Configuración inicial (ejecutar manualmente desde el editor)
+ * Flujo de trabajo
+ * ========================================================================= */
+
+const STATUSES = { pending: 'Pendiente', in_progress: 'En progreso', in_review: 'Por verificar', resolved: 'Resuelto' };
+
+/**
+ * Transiciones permitidas. `comment`: none | optional | required.
+ * `reopen`: suma 1 al contador de reaperturas (el bug volvió de QA).
+ */
+const TRANSITIONS = {
+  start: { roles: ['dev'], from: ['pending'], to: 'in_progress', comment: 'none' },
+  submit: { roles: ['dev'], from: ['pending', 'in_progress'], to: 'in_review', comment: 'optional' },
+  approve: { roles: ['qa'], from: ['pending', 'in_progress', 'in_review'], to: 'resolved', comment: 'optional' },
+  reject: { roles: ['qa'], from: ['in_review'], to: 'pending', comment: 'required', reopen: true },
+  reopen: { roles: ['qa'], from: ['resolved'], to: 'pending', comment: 'required', reopen: true },
+};
+
+/* =========================================================================
+ * Configuración inicial y menú de la hoja
  * ========================================================================= */
 
 function setup() {
   const ss = getSpreadsheet_();
-  Object.keys(APP.SHEETS).forEach(function (key) { ensureSheet_(ss, APP.SHEETS[key]); });
+  Object.keys(APP.SHEETS).forEach(function (key) { ensureSheet_(ss, APP.SHEETS[key], key); });
 
   const defaultSheet = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (defaultSheet && defaultSheet.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(defaultSheet);
 
-  const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty(APP.PROPS.token)) props.setProperty(APP.PROPS.token, generateToken_());
   const folder = getImagesFolder_();
-
   Logger.log('✅ Configuración completada.');
   Logger.log('📁 Carpeta de evidencias: ' + folder.getUrl());
-  Logger.log('🔑 API_TOKEN (pégalo en ⚙ Configuración de la app): ' + props.getProperty(APP.PROPS.token));
+  Logger.log('👤 Genera el token de cada persona desde la hoja: menú QA Tracker → Generar token.');
 }
 
-/** Genera un token nuevo (invalida el anterior). */
-function rotateToken() {
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('QA Tracker')
+    .addItem('Generar token para el usuario seleccionado', 'generarTokenUsuario')
+    .addItem('Revocar token del usuario seleccionado', 'revocarTokenUsuario')
+    .addSeparator()
+    .addItem('Desactivar token compartido (antiguo)', 'desactivarTokenCompartido')
+    .addItem('Reactivar token compartido (antiguo)', 'reactivarTokenCompartido')
+    .addSeparator()
+    .addItem('Crear o reparar hojas', 'setup')
+    .addToUi();
+}
+
+/** Genera (o regenera) el token de la persona de la fila seleccionada en "Usuarios". */
+function generarTokenUsuario() {
+  const ui = SpreadsheetApp.getUi();
+  const target = selectedUserRow_(ui);
+  if (!target) return;
+  const user = target.user;
+  if (user.tokenHash) {
+    const answer = ui.alert('Regenerar token',
+      user.nombre + ' ya tiene un token. Si generas uno nuevo, el anterior deja de funcionar. ¿Continuar?', ui.ButtonSet.YES_NO);
+    if (answer !== ui.Button.YES) return;
+  }
   const token = generateToken_();
-  PropertiesService.getScriptProperties().setProperty(APP.PROPS.token, token);
-  Logger.log('🔑 Nuevo API_TOKEN: ' + token);
+  user.id = user.id || Utilities.getUuid();
+  user.activo = 'SI';
+  user.tokenHash = sha256_(token);
+  user.tokenCreado = nowIso_();
+  target.table.write(target.row, user);
+  showToken_(user.nombre, token);
+}
+
+function revocarTokenUsuario() {
+  const ui = SpreadsheetApp.getUi();
+  const target = selectedUserRow_(ui);
+  if (!target) return;
+  target.user.tokenHash = '';
+  target.user.tokenCreado = '';
+  target.table.write(target.row, target.user);
+  ui.alert('Token revocado', target.user.nombre + ' ya no puede entrar hasta que le generes uno nuevo.', ui.ButtonSet.OK);
+}
+
+function desactivarTokenCompartido() {
+  PropertiesService.getScriptProperties().setProperty(APP.PROPS.legacyDisabled, 'true');
+  SpreadsheetApp.getUi().alert('Listo: el token compartido antiguo ya no da acceso. Cada persona debe usar su propio token.');
+}
+
+function reactivarTokenCompartido() {
+  PropertiesService.getScriptProperties().deleteProperty(APP.PROPS.legacyDisabled);
+  SpreadsheetApp.getUi().alert('El token compartido antiguo vuelve a dar acceso (con permisos de QA).');
+}
+
+function selectedUserRow_(ui) {
+  const sheet = SpreadsheetApp.getActiveSheet();
+  if (sheet.getName() !== APP.SHEETS.users.name) {
+    ui.alert('Abre la hoja "' + APP.SHEETS.users.name + '" y haz clic en la fila de la persona.');
+    return null;
+  }
+  const row = sheet.getActiveRange().getRow();
+  const table = table_('users');
+  const user = row >= 2 ? table.read(row) : null;
+  if (!user || !user.nombre.trim()) {
+    ui.alert('Selecciona una fila con el nombre de la persona (desde la fila 2).');
+    return null;
+  }
+  return { table: table, row: row, user: user };
+}
+
+function showToken_(name, token) {
+  const html = HtmlService.createHtmlOutput(
+    '<div style="font:13px/1.5 Arial,sans-serif">' +
+    '<p>Token de <b>' + escapeHtml_(name) + '</b>. Cópialo ahora: <b>no se volverá a mostrar</b>.</p>' +
+    '<input id="t" readonly value="' + token + '" onclick="this.select()" style="width:100%;box-sizing:border-box;padding:8px;font-family:monospace">' +
+    '<p><button onclick="var i=document.getElementById(\'t\');i.select();document.execCommand(\'copy\');this.textContent=\'Copiado ✓\'">Copiar</button></p>' +
+    '<p style="color:#666">Envíaselo por un canal privado. Se pega en ⚙ Configuración de la app.</p></div>'
+  ).setWidth(480).setHeight(230);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Token generado');
 }
 
 /* =========================================================================
@@ -98,11 +191,12 @@ function doPost(e) {
     } catch (err) {
       throw new AppError_('BAD_REQUEST', 'JSON inválido.');
     }
-    authorize_(request.token);
+    ensureSchema_();
+    const user = authenticate_(request.token);
 
     const handler = ROUTES[request.action];
     if (!handler) throw new AppError_('NOT_FOUND', 'Acción no soportada: ' + request.action);
-    return json_({ ok: true, data: handler(request.payload || {}) });
+    return json_({ ok: true, data: handler(request.payload || {}, user) });
   } catch (err) {
     const known = err instanceof AppError_;
     if (!known) console.error(err);
@@ -115,15 +209,21 @@ function doPost(e) {
  * ========================================================================= */
 
 const ROUTES = {
-  ping: function () {
-    return { status: 'ok', time: new Date().toISOString() };
+  ping: function (p, user) {
+    return { status: 'ok', time: new Date().toISOString(), user: publicUser_(user) };
   },
 
-  bootstrap: function () {
-    return { sprints: table_('sprints').all(), bugs: table_('bugs').all(), catalog: CATALOG };
+  bootstrap: function (p, user) {
+    return {
+      me: publicUser_(user),
+      sprints: table_('sprints').all(),
+      bugs: table_('bugs').all(),
+      catalog: buildCatalog_(),
+    };
   },
 
-  'sprints.create': function (p) {
+  'sprints.create': function (p, user) {
+    requireRole_(user, 'qa');
     return withLock_(function () {
       const now = nowIso_();
       const sprint = Object.assign({ id: Utilities.getUuid() }, validateSprint_(p), { createdAt: now, updatedAt: now });
@@ -132,7 +232,8 @@ const ROUTES = {
     });
   },
 
-  'sprints.update': function (p) {
+  'sprints.update': function (p, user) {
+    requireRole_(user, 'qa');
     return withLock_(function () {
       const sprints = table_('sprints');
       const current = sprints.get(requireId_(p.id));
@@ -143,18 +244,22 @@ const ROUTES = {
     });
   },
 
-  'sprints.delete': function (p) {
+  'sprints.delete': function (p, user) {
+    requireRole_(user, 'qa');
     const id = requireId_(p.id);
     return withLock_(function () {
       const removed = table_('bugs').removeWhere(function (bug) { return bug.sprintId === id; });
       removed.forEach(function (bug) { trashImages_(bug.images); });
+      const removedIds = removed.map(function (bug) { return bug.id; });
+      if (removedIds.length) table_('history').removeWhere(function (h) { return removedIds.indexOf(h.bugId) !== -1; });
       table_('sprints').remove(id);
       return { id: id };
     });
   },
 
-  'bugs.create': function (p) {
-    const data = validateBug_(p);
+  'bugs.create': function (p, user) {
+    requireRole_(user, 'qa');
+    const data = validateBug_(p, '', activeNames_('dev'));
     const sprintId = requireId_(p.sprintId);
     const uploads = p.newImages || [];
     if (uploads.length > APP.LIMITS.imagesPerBug) throw new AppError_('VALIDATION', 'Máximo ' + APP.LIMITS.imagesPerBug + ' imágenes por bug.');
@@ -164,33 +269,34 @@ const ROUTES = {
       const id = Utilities.getUuid();
       const now = nowIso_();
       const bug = Object.assign({ id: id, sprintId: sprintId }, data, {
-        resolved: false, // todo bug nace pendiente
+        status: 'pending', // todo bug nace pendiente
+        resolved: false,
+        reopenCount: 0,
+        reportedBy: user.name,
         images: saveImages_(uploads, id),
         createdAt: now,
         updatedAt: now,
         resolvedAt: '',
       });
       table_('bugs').insert(bug);
+      logHistory_(bug, user, 'created', { to: 'pending', comment: bug.assignee ? 'Asignado a ' + bug.assignee : '' });
       return bug;
     });
   },
 
-  'bugs.update': function (p) {
+  'bugs.update': function (p, user) {
+    requireRole_(user, 'qa');
     return withLock_(function () {
       const bugs = table_('bugs');
       const current = bugs.get(requireId_(p.id));
       if (!current) throw new AppError_('NOT_FOUND', 'Bug no encontrado.');
 
-      // Solo se validan los campos si se están editando (marcar resuelto no exige
-      // completar categoría/descripción en bugs antiguos que no las tenían).
       const merged = Object.assign({}, current);
       const editing = BUG_EDITABLE.filter(function (k) { return k in p; });
       editing.forEach(function (k) { merged[k] = p[k]; });
-      if (editing.length) Object.assign(merged, validateBug_(merged, current.assignee));
+      if (editing.length) Object.assign(merged, validateBug_(merged, current.assignee, activeNames_('dev')));
 
-      if ('resolved' in p) merged.resolved = p.resolved === true;
-      if (merged.resolved !== current.resolved) merged.resolvedAt = merged.resolved ? nowIso_() : '';
-
+      let imagesChanged = false;
       if (Array.isArray(p.keepImageIds) || (p.newImages && p.newImages.length)) {
         const keepIds = Array.isArray(p.keepImageIds) ? p.keepImageIds : current.images.map(function (i) { return i.id; });
         const kept = current.images.filter(function (img) { return keepIds.indexOf(img.id) !== -1; });
@@ -201,15 +307,25 @@ const ROUTES = {
         }
         trashImages_(removed);
         merged.images = kept.concat(saveImages_(uploads, current.id));
+        imagesChanged = removed.length > 0 || uploads.length > 0;
       }
 
       merged.updatedAt = nowIso_();
       bugs.update(merged);
+
+      const changed = BUG_EDITABLE.filter(function (k) { return k !== 'assignee' && merged[k] !== current[k]; })
+        .map(function (k) { return FIELD_LABELS[k]; });
+      if (imagesChanged) changed.push('evidencias');
+      if (changed.length) logHistory_(merged, user, 'edited', { comment: 'Cambió: ' + changed.join(', ') });
+      if (merged.assignee !== current.assignee) {
+        logHistory_(merged, user, 'assigned', { comment: merged.assignee ? 'Asignado a ' + merged.assignee : 'Sin asignar' });
+      }
       return merged;
     });
   },
 
-  'bugs.delete': function (p) {
+  'bugs.delete': function (p, user) {
+    requireRole_(user, 'qa');
     const id = requireId_(p.id);
     return withLock_(function () {
       const bugs = table_('bugs');
@@ -217,9 +333,62 @@ const ROUTES = {
       if (bug) {
         trashImages_(bug.images);
         bugs.remove(id);
+        table_('history').removeWhere(function (h) { return h.bugId === id; });
       }
       return { id: id };
     });
+  },
+
+  /** Cambio de estado según el flujo y el rol. Devuelve el bug y el evento del historial. */
+  'bugs.transition': function (p, user) {
+    const rule = TRANSITIONS[p.action];
+    if (!rule) throw new AppError_('VALIDATION', 'Acción de estado inválida.');
+    if (rule.roles.indexOf(user.role) === -1) throw new AppError_('FORBIDDEN', 'Tu rol no permite esta acción.');
+    const comment = rule.comment === 'none' ? '' : cleanComment_(p.comment);
+    if (rule.comment === 'required' && !comment) throw new AppError_('VALIDATION', 'Debes indicar el motivo.');
+
+    return withLock_(function () {
+      const bugs = table_('bugs');
+      const bug = bugs.get(requireId_(p.id));
+      if (!bug) throw new AppError_('NOT_FOUND', 'Bug no encontrado.');
+      if (rule.from.indexOf(bug.status) === -1) {
+        throw new AppError_('CONFLICT', 'El bug ya está "' + STATUSES[bug.status] + '". Recarga para ver su estado actual.');
+      }
+      if (user.role === 'dev' && bug.assignee && bug.assignee !== user.name) {
+        throw new AppError_('FORBIDDEN', 'Este bug está asignado a ' + bug.assignee + '.');
+      }
+
+      const now = nowIso_();
+      const updated = Object.assign({}, bug, {
+        status: rule.to,
+        resolved: rule.to === 'resolved',
+        resolvedAt: rule.to === 'resolved' ? now : '',
+        updatedAt: now,
+      });
+      if (rule.reopen) updated.reopenCount = (bug.reopenCount || 0) + 1;
+      if (user.role === 'dev' && !bug.assignee) updated.assignee = user.name; // el dev lo toma
+
+      bugs.update(updated);
+      const entry = logHistory_(updated, user, p.action, { from: bug.status, to: rule.to, comment: comment });
+      return { bug: updated, entry: entry };
+    });
+  },
+
+  'bugs.comment': function (p, user) {
+    const comment = cleanComment_(p.comment);
+    if (!comment) throw new AppError_('VALIDATION', 'Escribe un comentario.');
+    return withLock_(function () {
+      const bug = table_('bugs').get(requireId_(p.id));
+      if (!bug) throw new AppError_('NOT_FOUND', 'Bug no encontrado.');
+      return { entry: logHistory_(bug, user, 'comment', { comment: comment }) };
+    });
+  },
+
+  'history.list': function (p) {
+    const bugId = requireId_(p.bugId);
+    return table_('history').all()
+      .filter(function (h) { return h.bugId === bugId; })
+      .sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
   },
 };
 
@@ -238,9 +407,10 @@ function validateSprint_(p) {
 }
 
 const BUG_EDITABLE = ['title', 'description', 'severity', 'category', 'assignee'];
+const FIELD_LABELS = { title: 'título', description: 'descripción', severity: 'severidad', category: 'categoría', assignee: 'asignado' };
 
 /** `keepAssignee`: dev ya asignado que se acepta aunque haya salido de la lista. */
-function validateBug_(p, keepAssignee) {
+function validateBug_(p, keepAssignee, developers) {
   const title = String(p.title || '').trim();
   const description = String(p.description || '').replace(/\s+$/, '');
   const severity = p.severity || 'medium';
@@ -252,18 +422,101 @@ function validateBug_(p, keepAssignee) {
   if (!description.trim()) throw new AppError_('VALIDATION', 'La descripción es obligatoria.');
   if (description.length > APP.LIMITS.bugDescription) throw new AppError_('VALIDATION', 'Descripción demasiado larga.');
   if (APP.SEVERITIES.indexOf(severity) === -1) throw new AppError_('VALIDATION', 'Severidad inválida.');
-  if (!CATALOG.categories.some(function (c) { return c.value === category; })) {
+  if (!CATEGORIES.some(function (c) { return c.value === category; })) {
     throw new AppError_('VALIDATION', 'Selecciona una categoría válida.');
   }
-  if (assignee && assignee !== keepAssignee && CATALOG.developers.indexOf(assignee) === -1) {
+  if (assignee && assignee !== keepAssignee && developers.indexOf(assignee) === -1) {
     throw new AppError_('VALIDATION', 'El desarrollador asignado no existe en la lista.');
   }
   return { title: title, description: description, severity: severity, category: category, assignee: assignee };
 }
 
+function cleanComment_(value) {
+  const text = String(value || '').trim();
+  if (text.length > APP.LIMITS.comment) throw new AppError_('VALIDATION', 'Comentario demasiado largo (máx. ' + APP.LIMITS.comment + ' caracteres).');
+  return text;
+}
+
 function requireId_(id) {
   if (!id || typeof id !== 'string') throw new AppError_('VALIDATION', 'Identificador requerido.');
   return id;
+}
+
+/* =========================================================================
+ * Usuarios, autenticación e historial
+ * ========================================================================= */
+
+function getUsers_() {
+  return table_('users').all().map(function (u) {
+    return {
+      id: u.id,
+      name: u.nombre.trim(),
+      role: u.rol.trim().toLowerCase() === 'qa' ? 'qa' : 'dev',
+      active: !/^(no|false|0)$/i.test(u.activo.trim()),
+      tokenHash: u.tokenHash,
+    };
+  }).filter(function (u) { return u.name; });
+}
+
+function activeNames_(role) {
+  return getUsers_()
+    .filter(function (u) { return u.active && u.role === role; })
+    .map(function (u) { return u.name; });
+}
+
+function buildCatalog_() {
+  return { developers: activeNames_('dev'), qa: activeNames_('qa'), categories: CATEGORIES };
+}
+
+/** Identifica a la persona por su token. El token compartido antiguo entra como QA mientras esté activo. */
+function authenticate_(token) {
+  if (!token || typeof token !== 'string') throw new AppError_('UNAUTHORIZED', 'Falta el token de acceso.');
+  const hash = sha256_(token);
+  const user = getUsers_().filter(function (u) { return u.tokenHash && u.tokenHash === hash; })[0];
+  if (user) {
+    if (!user.active) throw new AppError_('UNAUTHORIZED', 'Tu acceso está desactivado. Habla con el administrador.');
+    return { id: user.id, name: user.name, role: user.role, legacy: false };
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  const legacy = props.getProperty(APP.PROPS.token);
+  if (legacy && token === legacy && props.getProperty(APP.PROPS.legacyDisabled) !== 'true') {
+    return { id: 'legacy', name: 'Token compartido', role: 'qa', legacy: true };
+  }
+  throw new AppError_('UNAUTHORIZED', 'Token de acceso inválido o revocado.');
+}
+
+function publicUser_(user) {
+  return { id: user.id, name: user.name, role: user.role, legacy: user.legacy === true };
+}
+
+function requireRole_(user, role) {
+  if (user.role !== role) throw new AppError_('FORBIDDEN', 'Solo QA puede realizar esta acción.');
+}
+
+function logHistory_(bug, user, action, extra) {
+  const entry = {
+    id: Utilities.getUuid(),
+    bugId: bug.id,
+    at: nowIso_(),
+    userId: user.id,
+    userName: user.name,
+    userRole: user.role,
+    action: action,
+    fromStatus: extra.from || '',
+    toStatus: extra.to || '',
+    comment: extra.comment || '',
+  };
+  table_('history').insert(entry);
+  return entry;
+}
+
+/** Bugs antiguos (sin columna status) derivan su estado de "resolved". */
+function normalizeBug_(bug) {
+  if (!STATUSES[bug.status]) bug.status = bug.resolved ? 'resolved' : 'pending';
+  bug.resolved = bug.status === 'resolved';
+  bug.reopenCount = Number(bug.reopenCount) || 0;
+  return bug;
 }
 
 /* =========================================================================
@@ -280,6 +533,11 @@ function table_(key) {
   // (p. ej. se agregaron campos nuevos), se completan los encabezados.
   if (sheet.getLastColumn() < width) {
     sheet.getRange(1, 1, 1, width).setNumberFormat('@').setValues([def.headers]).setFontWeight('bold');
+  }
+
+  function toObj(row) {
+    const obj = toObject_(def.headers, row);
+    return def.normalize ? def.normalize(obj) : obj;
   }
 
   function rows() {
@@ -302,12 +560,16 @@ function table_(key) {
   }
 
   return {
+    write: write,
+    read: function (rowIndex) {
+      return toObj(sheet.getRange(rowIndex, 1, 1, width).getValues()[0]);
+    },
     all: function () {
-      return rows().filter(function (r) { return r[0]; }).map(function (r) { return toObject_(def.headers, r); });
+      return rows().filter(function (r) { return r[0] || r[1]; }).map(toObj);
     },
     get: function (id) {
       const row = findRow(id);
-      return row < 0 ? null : toObject_(def.headers, sheet.getRange(row, 1, 1, width).getValues()[0]);
+      return row < 0 ? null : toObj(sheet.getRange(row, 1, 1, width).getValues()[0]);
     },
     insert: function (obj) {
       write(sheet.getLastRow() + 1, obj);
@@ -325,8 +587,7 @@ function table_(key) {
      * Elimina las filas que cumplan el predicado en operaciones masivas:
      * lee toda la hoja, conserva las demás filas (en su orden), las escribe
      * de vuelta en UNA sola escritura y limpia las filas sobrantes del final.
-     * Mucho más rápido que borrar fila por fila. Seguro frente a escrituras
-     * concurrentes de la app porque se ejecuta dentro de withLock_().
+     * Seguro frente a escrituras concurrentes porque se ejecuta dentro de withLock_().
      * Devuelve los objetos eliminados.
      */
     removeWhere: function (predicate) {
@@ -335,7 +596,7 @@ function table_(key) {
       const removed = [];
       data.forEach(function (row) {
         if (!row[0]) return; // descarta filas vacías intermedias
-        const obj = toObject_(def.headers, row);
+        const obj = toObj(row);
         if (predicate(obj)) removed.push(obj);
         else kept.push(def.headers.map(function (h) { return serialize_(obj[h]); }));
       });
@@ -378,12 +639,35 @@ function parseJson_(value, fallback) {
   try { return JSON.parse(value); } catch (e) { return fallback; }
 }
 
-function ensureSheet_(ss, def) {
-  const sheet = ss.getSheetByName(def.name) || ss.insertSheet(def.name);
+/** Crea la hoja si falta (con encabezados) y, si es "Usuarios" recién creada, la llena. */
+function ensureSheet_(ss, def, key) {
+  const existing = ss.getSheetByName(def.name);
+  const sheet = existing || ss.insertSheet(def.name);
   sheet.getRange(1, 1, sheet.getMaxRows(), def.headers.length).setNumberFormat('@');
   sheet.getRange(1, 1, 1, def.headers.length).setValues([def.headers]).setFontWeight('bold');
   sheet.setFrozenRows(1);
+  if (!existing && key === 'users') seedUsers_(sheet);
   return sheet;
+}
+
+function seedUsers_(sheet) {
+  const rows = INITIAL_USERS.map(function (u) { return [Utilities.getUuid(), u.name, u.role, 'SI', '', '']; });
+  sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+  const max = sheet.getMaxRows() - 1;
+  sheet.getRange(2, 3, max, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['QA', 'Dev'], true).build());
+  sheet.getRange(2, 4, max, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['SI', 'NO'], true).build());
+}
+
+/** Crea en caliente las hojas nuevas (Usuarios, Historial) tras actualizar el script. */
+function ensureSchema_() {
+  const ss = getSpreadsheet_();
+  const missing = ['users', 'history'].filter(function (k) { return !ss.getSheetByName(APP.SHEETS[k].name); });
+  if (!missing.length) return;
+  withLock_(function () {
+    missing.forEach(function (k) {
+      if (!ss.getSheetByName(APP.SHEETS[k].name)) ensureSheet_(ss, APP.SHEETS[k], k);
+    });
+  });
 }
 
 function getSpreadsheet_() {
@@ -443,12 +727,6 @@ function AppError_(code, message) {
 AppError_.prototype = Object.create(Error.prototype);
 AppError_.prototype.name = 'AppError';
 
-function authorize_(token) {
-  const expected = PropertiesService.getScriptProperties().getProperty(APP.PROPS.token);
-  if (!expected) throw new AppError_('SETUP', 'Falta configurar el token. Ejecuta setup() en Apps Script.');
-  if (token !== expected) throw new AppError_('UNAUTHORIZED', 'Token de acceso inválido.');
-}
-
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(APP.LOCK_TIMEOUT_MS)) throw new AppError_('BUSY', 'El servidor está ocupado, intenta de nuevo.');
@@ -460,8 +738,20 @@ function withLock_(fn) {
   }
 }
 
+function sha256_(text) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); })
+    .join('');
+}
+
 function generateToken_() {
   return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+}
+
+function escapeHtml_(text) {
+  return String(text).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
 }
 
 function nowIso_() {

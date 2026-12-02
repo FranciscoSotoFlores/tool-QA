@@ -36,6 +36,7 @@
     </a>
     <span class="badge badge--neutral mode-badge" id="mode-badge" hidden></span>
     <div class="app-header__actions">
+      <button class="user-chip" id="user-chip" type="button" data-action="open-settings" hidden></button>
       <button class="btn btn--icon btn--ghost" id="btn-theme" type="button" aria-label="Cambiar tema">
         <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>
       </button>
@@ -54,7 +55,7 @@
         </a>
         <div class="sidebar__section-head">
           <h2 class="sidebar__title">Sprints</h2>
-          <button class="btn btn--icon btn--ghost btn--sm" type="button" data-action="new-sprint" aria-label="Nuevo sprint">
+          <button class="btn btn--icon btn--ghost btn--sm qa-only" type="button" data-action="new-sprint" aria-label="Nuevo sprint">
             <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
           </button>
         </div>
@@ -71,7 +72,7 @@
       <section class="bugs-section" id="bugs-section" aria-labelledby="bugs-title" hidden>
         <div class="bugs-section__head">
           <h2 class="section-title" id="bugs-title">Bugs</h2>
-          <button class="btn btn--primary" type="button" data-action="new-bug">
+          <button class="btn btn--primary qa-only" type="button" data-action="new-bug">
             <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
             <span>Nuevo bug</span>
           </button>
@@ -82,12 +83,21 @@
             <span class="sr-only">Buscar bugs</span>
             <input class="input search__input" id="search" type="search" placeholder="Buscar por título, descripción o desarrollador…" autocomplete="off">
           </label>
-          <div class="segmented" id="filter" role="group" aria-label="Filtrar por estado">
+          <div class="segmented" id="filter" role="group" aria-label="Qué bugs ver">
             <button type="button" class="segmented__item" data-filter="all" aria-pressed="true">Todos</button>
-            <button type="button" class="segmented__item" data-filter="pending" aria-pressed="false">Pendientes</button>
-            <button type="button" class="segmented__item" data-filter="resolved" aria-pressed="false">Resueltos</button>
+            <button type="button" class="segmented__item" data-filter="mine" aria-pressed="false"
+                    title="Lo que espera una acción tuya">
+              <svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>
+              <span>Mi bandeja</span>
+              <span class="count-pill" id="inbox-count" hidden></span>
+            </button>
           </div>
           <div class="toolbar__filters">
+            <label class="filter-select">
+              <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>
+              <span class="sr-only">Filtrar por estado</span>
+              <select class="select" id="filter-status"></select>
+            </label>
             <label class="filter-select">
               <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
               <span class="sr-only">Filtrar por desarrollador</span>

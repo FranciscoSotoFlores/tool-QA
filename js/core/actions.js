@@ -5,7 +5,7 @@
 import { store } from './store.js';
 import { getSprintById } from './selectors.js';
 import { getRepository, NotConfiguredError } from '../services/repository.js';
-import { normalizeCatalog, sortBugs, sortSprints } from '../domain/models.js';
+import { normalizeCatalog, normalizeUser, sortBugs, sortSprints, TRANSITIONS } from '../domain/models.js';
 import { toast } from '../ui/toast.js';
 
 const repo = () => getRepository();
@@ -33,9 +33,10 @@ export function selectView(view) {
   store.set({ selected: valid ? view : 'overview', ...CLEAR_FILTERS });
 }
 
-const CLEAR_FILTERS = Object.freeze({ query: '', filter: 'all', assigneeFilter: '', categoryFilter: '' });
+const CLEAR_FILTERS = Object.freeze({ query: '', filter: 'all', statusFilter: '', assigneeFilter: '', categoryFilter: '' });
 
 export const setFilter = (filter) => store.set({ filter });
+export const setStatusFilter = (statusFilter) => store.set({ statusFilter });
 export const setQuery = (query) => store.set({ query });
 export const setAssigneeFilter = (assigneeFilter) => store.set({ assigneeFilter });
 export const setCategoryFilter = (categoryFilter) => store.set({ categoryFilter });
@@ -49,7 +50,7 @@ export async function loadData() {
     repository = repo();
   } catch (err) {
     if (err instanceof NotConfiguredError) {
-      store.set({ status: 'unconfigured', error: null, sprints: [], bugs: [] });
+      store.set({ status: 'unconfigured', error: null, me: null, sprints: [], bugs: [] });
       return;
     }
     throw err;
@@ -57,16 +58,17 @@ export async function loadData() {
 
   store.set({ status: 'loading', error: null });
   try {
-    const { sprints, bugs, catalog } = await repository.loadAll();
+    const { me, sprints, bugs, catalog } = await repository.loadAll();
     store.set((s) => ({
       status: 'ready',
+      me: normalizeUser(me),
       catalog: normalizeCatalog(catalog),
       sprints: sortSprints(sprints),
       bugs: sortBugs(bugs),
       selected: s.selected === 'overview' || sprints.some((sp) => sp.id === s.selected) ? s.selected : 'overview',
     }));
   } catch (err) {
-    store.set({ status: 'error', error: err.message });
+    store.set({ status: 'error', error: err.message, me: null });
   }
 }
 
@@ -117,26 +119,32 @@ export async function removeBug(id) {
   toast('Bug eliminado', { type: 'success' });
 }
 
-/** Cambio optimista de estado con reversión si falla. */
-export async function toggleBugResolved(id) {
-  const state = store.get();
-  const original = state.bugs.find((b) => b.id === id);
-  if (!original || state.pendingIds.has(id)) return;
+/* Flujo de trabajo ------------------------------------------------------ */
 
-  const resolved = !original.resolved;
+/**
+ * Cambia el estado de un bug (iniciar, enviar a QA, aprobar, rechazar, reabrir).
+ * Devuelve el evento del historial creado. Si otro usuario ya lo había movido
+ * (CONFLICT), recarga los datos para mostrar el estado real.
+ */
+export async function transitionBug(id, action, comment = '') {
+  if (store.get().pendingIds.has(id)) return null;
   setPending(id, true);
-  store.set((s) => ({
-    bugs: replaceById(s.bugs, { ...original, resolved, resolvedAt: resolved ? new Date().toISOString() : '' }),
-  }));
-
   try {
-    const updated = await repo().updateBug(id, { resolved });
-    store.set((s) => ({ bugs: replaceById(s.bugs, updated) }));
-    toast(resolved ? 'Marcado como resuelto' : 'Marcado como pendiente', { type: 'success' });
+    const { bug, entry } = await repo().transitionBug(id, action, comment);
+    store.set((s) => ({ bugs: replaceById(s.bugs, bug) }));
+    toast(TRANSITIONS[action]?.done ?? 'Estado actualizado', { type: 'success' });
+    return entry;
   } catch (err) {
-    store.set((s) => ({ bugs: replaceById(s.bugs, original) }));
-    toast(err.message, { type: 'error' });
+    if (err.code === 'CONFLICT') loadData();
+    throw err;
   } finally {
     setPending(id, false);
   }
 }
+
+export async function commentBug(id, comment) {
+  const { entry } = await repo().commentBug(id, comment);
+  return entry;
+}
+
+export const loadHistory = (bugId) => repo().listHistory(bugId);
