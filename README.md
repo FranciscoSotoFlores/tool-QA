@@ -83,6 +83,8 @@ tool-QA/
    - **Ejecutar como:** *Yo (tu cuenta)*
    - **Quién tiene acceso:** *Cualquier usuario* (*Anyone*)
 4. Pulsa **Implementar** y **copia la URL** de la aplicación web (termina en `/exec`).
+   - Cuenta personal: `https://script.google.com/macros/s/…/exec`
+   - Cuenta de Google Workspace: `https://script.google.com/a/macros/<tu-dominio>/s/…/exec` (también es válida).
 
 > Aunque el acceso diga "Cualquier usuario", sin el **token** nadie puede leer ni escribir datos.
 

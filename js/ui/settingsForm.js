@@ -7,7 +7,8 @@ import { openModal } from './modal.js';
 import { cancelButton, createFormAlert, field, setSubmitting, submitButton } from './formKit.js';
 import { toast } from './toast.js';
 
-const APPS_SCRIPT_URL = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\/?$/;
+// Acepta cuentas personales (/macros/s/…) y de Google Workspace (/a/macros/<dominio>/s/…)
+const APPS_SCRIPT_URL = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec\/?$/;
 
 export function openSettings() {
   const current = getSettings();
