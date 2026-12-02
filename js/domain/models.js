@@ -1,8 +1,7 @@
 /**
  * Dominio: entidades, reglas de validación y cálculos puros.
- * Sin dependencias del DOM ni del almacenamiento.
+ * Sin dependencias del DOM ni del almacenamiento (la creación de registros la hace el backend).
  */
-import { uid } from '../utils/id.js';
 import { todayISO } from '../utils/format.js';
 
 export const SEVERITIES = Object.freeze([
@@ -56,50 +55,6 @@ export function validateBug(input) {
   }
   if (!SEVERITIES.some((s) => s.value === input.severity)) errors.severity = 'Selecciona una severidad.';
   return errors;
-}
-
-/* Normalización / construcción ------------------------------------------ */
-
-export const normalizeSprintInput = (input) => ({
-  name: String(input.name).trim(),
-  startDate: input.startDate,
-  endDate: input.endDate,
-});
-
-export const normalizeBugInput = (input) => ({
-  title: String(input.title).trim(),
-  description: String(input.description ?? '').replace(/\s+$/, ''),
-  severity: input.severity ?? DEFAULT_SEVERITY,
-});
-
-export function buildSprint(input, now) {
-  return { id: uid(), ...normalizeSprintInput(input), createdAt: now, updatedAt: now };
-}
-
-/** Todo bug nace como NO resuelto. */
-export function buildBug(input, images, now) {
-  return {
-    id: uid(),
-    sprintId: input.sprintId,
-    ...normalizeBugInput(input),
-    resolved: false,
-    images,
-    createdAt: now,
-    updatedAt: now,
-    resolvedAt: '',
-  };
-}
-
-const BUG_PATCHABLE = ['title', 'description', 'severity', 'resolved', 'images'];
-
-/** Aplica un parche y gestiona la fecha de resolución. */
-export function patchBug(bug, patch, now) {
-  const next = { ...bug };
-  for (const key of BUG_PATCHABLE) if (key in patch) next[key] = patch[key];
-  if ('title' in patch || 'description' in patch) Object.assign(next, normalizeBugInput(next));
-  if (next.resolved !== bug.resolved) next.resolvedAt = next.resolved ? now : '';
-  next.updatedAt = now;
-  return next;
 }
 
 /* Cálculos -------------------------------------------------------------- */

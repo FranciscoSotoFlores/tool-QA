@@ -16,6 +16,10 @@ export function renderSidebar(state) {
     list.replaceChildren(...[1, 2, 3].map(() => h('li', { class: 'sprint-item' }, h('div', { class: 'skeleton', style: 'height:2.25rem' }))));
     return;
   }
+  if (state.status === 'unconfigured' || state.status === 'error') {
+    list.replaceChildren(h('li', { class: 'sidebar__empty' }, 'Sin conexión con Google Sheets.'));
+    return;
+  }
   if (!state.sprints.length) {
     list.replaceChildren(h('li', { class: 'sidebar__empty' }, 'Aún no hay sprints.'));
     return;

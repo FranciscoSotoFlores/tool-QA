@@ -17,21 +17,18 @@ export function openSettings() {
   const alert = createFormAlert();
 
   const testButton = h('button', { class: 'btn btn--secondary', type: 'button' }, 'Probar conexión');
-  const localButton = h('button', { class: 'btn btn--ghost', type: 'button' }, 'Usar modo local');
 
   let modal;
   const form = h('form', { class: 'form', novalidate: true },
     h('div', { class: 'modal__body' },
       h('p', { class: 'text-muted' },
-        'Conecta la app con Google Sheets mediante tu Web App de Apps Script. ',
-        'Sin conexión, los datos se guardan solo en este navegador (modo local).'),
+        'Todos los datos (sprints, bugs y evidencias) se guardan en Google Sheets y Google Drive ',
+        'a través de tu Web App de Apps Script.'),
       alert.el,
       field({ label: 'URL de la Web App', control: apiUrl, hint: 'Termina en /exec.' }),
-      field({ label: 'Token de acceso', control: token, hint: 'Se guarda solo en este navegador.' }),
+      field({ label: 'Token de acceso', control: token, hint: 'Es la llave de acceso; se recuerda en este navegador para no pedirla cada vez.' }),
     ),
     h('div', { class: 'modal__footer' },
-      localButton,
-      h('span', { class: 'spacer' }),
       cancelButton(() => modal.close()),
       testButton,
       submitButton('Guardar y conectar'),
@@ -40,7 +37,7 @@ export function openSettings() {
 
   function readValues() {
     const values = { apiUrl: apiUrl.value.trim(), token: token.value.trim() };
-    if (!APPS_SCRIPT_URL.test(values.apiUrl)) throw new Error('La URL debe tener el formato https://script.google.com/macros/s/…/exec');
+    if (!APPS_SCRIPT_URL.test(values.apiUrl)) throw new Error('La URL debe ser la de tu Web App de Apps Script y terminar en /exec.');
     if (!values.token) throw new Error('Ingresa el token de acceso.');
     return values;
   }
@@ -61,13 +58,6 @@ export function openSettings() {
     } finally {
       testButton.classList.remove('is-loading');
     }
-  });
-
-  localButton.addEventListener('click', () => {
-    saveSettings({ apiUrl: '', token: '' });
-    modal.close();
-    toast('Usando modo local');
-    loadData();
   });
 
   form.addEventListener('submit', async (e) => {

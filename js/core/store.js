@@ -18,9 +18,8 @@ export function createStore(initialState) {
 }
 
 export const store = createStore({
-  status: 'idle',      // idle | loading | ready | error
+  status: 'idle',      // idle | unconfigured | loading | ready | error
   error: null,
-  mode: 'local',       // local | remote
   sprints: [],
   bugs: [],
   selected: 'overview', // 'overview' | sprintId

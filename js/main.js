@@ -3,7 +3,7 @@
  *
  * Capas:
  *   domain/   → reglas de negocio puras
- *   services/ → acceso a datos (local o Google Sheets) e imágenes
+ *   services/ → acceso a datos (Google Sheets vía Apps Script) e imágenes
  *   core/     → estado global, selectores y acciones (casos de uso)
  *   views/    → render de las secciones de la página a partir del estado
  *   ui/       → componentes reutilizables (modal, formularios, toast…)
@@ -62,16 +62,16 @@ const renderers = {
   bugs: memo(renderBugList, (s) => [s.status, s.bugs, s.selected, s.filter, s.query, s.pendingIds]),
 };
 
-function renderModeBadge(state) {
+function renderConnectionBadge(state) {
   const badge = qs('#mode-badge');
-  badge.hidden = state.status === 'loading' || state.status === 'idle';
-  badge.textContent = state.mode === 'remote' ? 'Google Sheets' : 'Modo local';
-  badge.title = state.mode === 'remote' ? 'Datos sincronizados con Google Sheets' : 'Datos guardados solo en este navegador';
+  badge.hidden = state.status !== 'ready';
+  badge.textContent = 'Google Sheets';
+  badge.title = 'Datos sincronizados con Google Sheets';
 }
 
 store.subscribe((state) => {
   Object.values(renderers).forEach((render) => render(state));
-  renderModeBadge(state);
+  renderConnectionBadge(state);
   const hash = hashForView(state.selected);
   if (state.status === 'ready' && location.hash !== hash) history.replaceState(null, '', hash);
 });
@@ -121,6 +121,8 @@ const ACTIONS = {
   'toggle-bug': (id) => actions.toggleBugResolved(id),
 };
 
+const CONNECTION_ACTIONS = new Set(['open-settings', 'retry']);
+
 async function run(handler, id) {
   try {
     await handler(id);
@@ -132,9 +134,18 @@ async function run(handler, id) {
 document.addEventListener('click', (e) => {
   const trigger = e.target.closest('[data-action]');
   if (!trigger || trigger.disabled) return;
-  const handler = ACTIONS[trigger.dataset.action];
+  const action = trigger.dataset.action;
+  const handler = ACTIONS[action];
   if (!handler) return;
   e.preventDefault();
+
+  // Sin conexión a Google Sheets solo se permite configurar o reintentar
+  const { status } = store.get();
+  if (!CONNECTION_ACTIONS.has(action) && status !== 'ready') {
+    if (status === 'unconfigured') openSettings();
+    else if (status === 'error') toast('No hay conexión con Google Sheets. Reintenta o revisa la configuración.', { type: 'error' });
+    return;
+  }
   run(handler, trigger.dataset.id);
 });
 
@@ -164,4 +175,7 @@ new ResizeObserver(([entry]) => {
 initTheme(qs('#btn-theme'));
 initDrawer({ sidebar: qs('#sidebar'), toggle: qs('#btn-menu'), backdrop: qs('#sidebar-backdrop') });
 store.set({ selected: viewFromHash() });
-actions.loadData();
+actions.loadData().then(() => {
+  // Primera visita sin conexión: abre directamente la configuración
+  if (store.get().status === 'unconfigured') openSettings();
+});

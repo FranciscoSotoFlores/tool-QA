@@ -1,7 +1,7 @@
 /**
  * Procesa imágenes en el navegador antes de subirlas:
  * redimensiona al lado mayor configurado y las convierte a JPEG.
- * Reduce drásticamente el peso enviado a Google Drive / localStorage.
+ * Reduce drásticamente el peso enviado a Google Drive.
  */
 import { APP_CONFIG } from '../config.js';
 

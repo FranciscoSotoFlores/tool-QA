@@ -1,19 +1,20 @@
 /**
  * Configuración global de la app.
  *
- * `defaultApiUrl`: puedes pegar aquí la URL de tu Web App de Apps Script para que
- * todo el equipo la tenga por defecto (la URL NO es secreta). El token de acceso
- * NUNCA se escribe aquí: cada usuario lo ingresa en ⚙ Configuración y se guarda
- * solo en su navegador.
+ * `defaultApiUrl`: URL de la Web App de Apps Script (no es secreta), así el
+ * equipo solo tiene que ingresar el token. El token de acceso NUNCA se escribe
+ * aquí: cada usuario lo ingresa en ⚙ Configuración.
+ *
+ * Todos los datos (sprints, bugs, imágenes) viven en Google Sheets / Drive.
+ * En el navegador solo se guarda el tema y la conexión (URL + token).
  */
 export const APP_CONFIG = Object.freeze({
-  defaultApiUrl: '',
+  defaultApiUrl: 'https://script.google.com/a/macros/ayte.co/s/AKfycbz7Ts1Bs8wj1KuG3hpIxd1s-tLBY63qtjmeMQM-gtqBKzKVVIQmVQzV7_U3tCYmrFFE/exec',
   requestTimeoutMs: 60_000,
 
   storageKeys: Object.freeze({
     settings: 'qa-tracker:settings',
     theme: 'qa-tracker:theme',
-    localDb: 'qa-tracker:db:v1',
   }),
 
   images: Object.freeze({

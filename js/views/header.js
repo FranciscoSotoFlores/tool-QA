@@ -38,6 +38,17 @@ export function renderHeader(state) {
 
   if (state.status === 'loading' || state.status === 'idle') return renderLoading(root, kpis);
 
+  if (state.status === 'unconfigured') {
+    kpis.replaceChildren();
+    root.replaceChildren(emptyState({
+      iconName: 'settings',
+      title: 'Conecta con Google Sheets',
+      text: 'Todos los sprints, bugs y evidencias se guardan en Google Sheets. Ingresa la URL de la Web App y tu token de acceso para empezar.',
+      action: h('button', { class: 'btn btn--primary', type: 'button', 'data-action': 'open-settings' }, icon('settings'), 'Configurar conexión'),
+    }));
+    return;
+  }
+
   if (state.status === 'error') {
     kpis.replaceChildren();
     root.replaceChildren(emptyState({

@@ -4,7 +4,7 @@
  */
 import { store } from './store.js';
 import { getSprintById } from './selectors.js';
-import { getRepository } from '../services/repository.js';
+import { getRepository, NotConfiguredError } from '../services/repository.js';
 import { sortBugs, sortSprints } from '../domain/models.js';
 import { toast } from '../ui/toast.js';
 
@@ -37,8 +37,18 @@ export const setQuery = (query) => store.set({ query });
 /* Carga ----------------------------------------------------------------- */
 
 export async function loadData() {
-  const repository = repo();
-  store.set({ status: 'loading', error: null, mode: repository.mode });
+  let repository;
+  try {
+    repository = repo();
+  } catch (err) {
+    if (err instanceof NotConfiguredError) {
+      store.set({ status: 'unconfigured', error: null, sprints: [], bugs: [] });
+      return;
+    }
+    throw err;
+  }
+
+  store.set({ status: 'loading', error: null });
   try {
     const { sprints, bugs } = await repository.loadAll();
     store.set((s) => ({

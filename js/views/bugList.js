@@ -31,6 +31,7 @@ function bugCard(bug, busy) {
       ),
     ),
     h('div', { class: 'bug-card__actions' },
+      h('button', { class: 'btn btn--ghost btn--icon btn--sm', type: 'button', 'aria-label': `Ver detalle de "${bug.title}"`, title: 'Ver detalle', 'data-action': 'open-bug', 'data-id': bug.id }, icon('eye')),
       h('button', { class: 'btn btn--ghost btn--icon btn--sm', type: 'button', 'aria-label': `Editar "${bug.title}"`, title: 'Editar', 'data-action': 'edit-bug', 'data-id': bug.id }, icon('edit')),
       h('button', { class: 'btn btn--danger-ghost btn--icon btn--sm', type: 'button', 'aria-label': `Eliminar "${bug.title}"`, title: 'Eliminar', 'data-action': 'delete-bug', 'data-id': bug.id }, icon('trash')),
     ),
