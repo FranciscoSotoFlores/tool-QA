@@ -26,6 +26,10 @@ import { openSprintForm } from './ui/sprintForm.js';
 import { openBugForm } from './ui/bugForm.js';
 import { openBugDetail } from './ui/bugDetail.js';
 import { openSettings } from './ui/settingsForm.js';
+import { injectIconSprite } from './ui/icons.js';
+
+// Primero los iconos: el HTML estático y las vistas los referencian con <use href="#i-…">
+injectIconSprite();
 
 /* Enrutado por hash: #overview | #sprint/<id> ---------------------------- */
 
@@ -93,11 +97,15 @@ const ACTIONS = {
     const state = store.get();
     const sprint = getSprintById(state, id);
     const count = getBugsBySprint(state, id).length;
-    const ok = await confirmDialog({
+    await confirmDialog({
       title: 'Eliminar sprint',
       message: `Se eliminará "${sprint.name}"${count ? ` junto con ${pluralize(count, 'bug')} y sus evidencias` : ''}. Esta acción no se puede deshacer.`,
+      busyText: 'Eliminando sprint…',
+      busyMessage: count
+        ? `Borrando ${pluralize(count, 'bug')} y sus imágenes en Google Sheets. Puede tardar unos segundos.`
+        : 'Borrando en Google Sheets. Puede tardar unos segundos.',
+      onConfirm: () => actions.removeSprint(id),
     });
-    if (ok) await actions.removeSprint(id);
   },
 
   'new-bug': () => {
@@ -112,11 +120,13 @@ const ACTIONS = {
   })),
   'edit-bug': withBug((bug) => openBugForm({ sprintId: bug.sprintId, bug })),
   'delete-bug': withBug(async (bug) => {
-    const ok = await confirmDialog({
+    await confirmDialog({
       title: 'Eliminar bug',
       message: `Se eliminará "${bug.title}"${bug.images?.length ? ' y sus imágenes de evidencia' : ''}. Esta acción no se puede deshacer.`,
+      busyText: 'Eliminando bug…',
+      busyMessage: 'Borrando en Google Sheets. Puede tardar unos segundos.',
+      onConfirm: () => actions.removeBug(bug.id),
     });
-    if (ok) await actions.removeBug(bug.id);
   }),
   'toggle-bug': (id) => actions.toggleBugResolved(id),
 };

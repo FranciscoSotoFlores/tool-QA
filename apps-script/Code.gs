@@ -272,18 +272,29 @@ function table_(key) {
       const row = findRow(id);
       if (row > 0) sheet.deleteRow(row);
     },
-    /** Elimina las filas que cumplan el predicado (de abajo hacia arriba). Devuelve los objetos eliminados. */
+    /**
+     * Elimina las filas que cumplan el predicado en operaciones masivas:
+     * lee toda la hoja, conserva las demás filas (en su orden), las escribe
+     * de vuelta en UNA sola escritura y limpia las filas sobrantes del final.
+     * Mucho más rápido que borrar fila por fila. Seguro frente a escrituras
+     * concurrentes de la app porque se ejecuta dentro de withLock_().
+     * Devuelve los objetos eliminados.
+     */
     removeWhere: function (predicate) {
       const data = rows();
+      const kept = [];
       const removed = [];
-      for (let i = data.length - 1; i >= 0; i--) {
-        if (!data[i][0]) continue;
-        const obj = toObject_(def.headers, data[i]);
-        if (predicate(obj)) {
-          sheet.deleteRow(i + 2);
-          removed.push(obj);
-        }
-      }
+      data.forEach(function (row) {
+        if (!row[0]) return; // descarta filas vacías intermedias
+        const obj = toObject_(def.headers, row);
+        if (predicate(obj)) removed.push(obj);
+        else kept.push(def.headers.map(function (h) { return serialize_(obj[h]); }));
+      });
+      if (!removed.length) return removed;
+
+      if (kept.length) sheet.getRange(2, 1, kept.length, width).setNumberFormat('@').setValues(kept);
+      const leftover = data.length - kept.length;
+      if (leftover > 0) sheet.getRange(2 + kept.length, 1, leftover, width).clearContent();
       return removed;
     },
   };
