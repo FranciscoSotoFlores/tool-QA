@@ -8,7 +8,8 @@ Se publica en **GitHub Pages** y guarda los datos en **Google Sheets** (las imá
 
 - **Sprints**: crear, editar y eliminar (nombre + fecha de inicio + fecha de fin). Muestran su estado: *Planificado*, *En curso* o *Finalizado*.
 - **Bugs por sprint**: crear, editar, eliminar y listar.
-  - Título, severidad (Baja / Media / Alta / Crítica) y descripción u observaciones en **texto libre o listas** (viñetas `- ` o pasos `1. `; Enter continúa la lista).
+  - Título, **categoría** (Frontend, Backend, Base de datos…), severidad (Baja / Media / Alta / Crítica) y descripción u observaciones en **texto libre o listas** (viñetas `- ` o pasos `1. `; Enter continúa la lista). Los tres son obligatorios.
+  - **Asignado a** (opcional): desarrollador responsable, elegido de una lista. También se puede buscar por su nombre.
   - **Varias imágenes** de evidencia: botón, arrastrar y soltar, o **pegar una captura con Ctrl+V**. Se comprimen en el navegador antes de subirlas.
   - Todo bug nace **pendiente**. QA lo marca como **resuelto** con un clic. Se guardan la fecha de reporte, la de última actualización y la de resolución.
 - **Búsqueda** y **filtro** (Todos / Pendientes / Resueltos).
@@ -128,6 +129,7 @@ La URL no es secreta, por eso está en `js/config.js`. El token **nunca** va en 
 | Tarea | Cómo hacerlo |
 |---|---|
 | Cambiar el código del backend | Edita `Code.gs` → **Implementar → Gestionar implementaciones → ✏ Editar → Versión: Nueva versión → Implementar**. Así la URL **no cambia**. |
+| Agregar o quitar desarrolladores o categorías | Edita `CATALOG` al inicio de `Code.gs` y publica una **nueva versión** de la implementación. La app los toma sola al recargar, sin tocar GitHub. Los bugs ya asignados conservan su nombre aunque saques a esa persona de la lista. |
 | Revocar el acceso (token filtrado) | Ejecuta `rotateToken()` en Apps Script y reparte el nuevo token. |
 | Copia de seguridad | *Archivo → Crear una copia* de la hoja. Las imágenes están en la carpeta de Drive. |
 | Probar en tu computadora | Sirve la carpeta con un servidor estático, por ejemplo `npx serve .` o la extensión *Live Server* de VS Code. Abrir `index.html` con doble clic **no funciona**, porque los módulos ES necesitan `http://`. |

@@ -44,18 +44,43 @@ export function validateSprint(input) {
   return errors;
 }
 
-export function validateBug(input) {
+/**
+ * @param {object} input
+ * @param {{developers: string[], categories: {value: string, label: string}[]}} catalog
+ */
+export function validateBug(input, catalog = EMPTY_CATALOG) {
   const errors = {};
   const title = String(input.title ?? '').trim();
   if (!title) errors.title = 'El título es obligatorio.';
   else if (title.length > LIMITS.bugTitle) errors.title = `Máximo ${LIMITS.bugTitle} caracteres.`;
 
-  if (String(input.description ?? '').length > LIMITS.bugDescription) {
+  const description = String(input.description ?? '');
+  if (!description.trim()) errors.description = 'La descripción es obligatoria.';
+  else if (description.length > LIMITS.bugDescription) {
     errors.description = `Máximo ${LIMITS.bugDescription.toLocaleString('es')} caracteres.`;
   }
+
   if (!SEVERITIES.some((s) => s.value === input.severity)) errors.severity = 'Selecciona una severidad.';
+  if (!catalog.categories.some((c) => c.value === input.category)) errors.category = 'Selecciona una categoría.';
+  if (input.assignee && !catalog.developers.includes(input.assignee)) errors.assignee = 'Selecciona un desarrollador de la lista.';
   return errors;
 }
+
+/* Catálogos (vienen del backend) ---------------------------------------- */
+
+export const EMPTY_CATALOG = Object.freeze({ developers: [], categories: [] });
+
+export function normalizeCatalog(catalog) {
+  return {
+    developers: Array.isArray(catalog?.developers) ? catalog.developers.map(String) : [],
+    categories: Array.isArray(catalog?.categories)
+      ? catalog.categories.filter((c) => c && c.value).map((c) => ({ value: String(c.value), label: String(c.label ?? c.value) }))
+      : [],
+  };
+}
+
+export const getCategoryLabel = (catalog, value) =>
+  catalog.categories.find((c) => c.value === value)?.label ?? value ?? '';
 
 /* Cálculos -------------------------------------------------------------- */
 

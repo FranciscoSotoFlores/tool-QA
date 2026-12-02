@@ -14,6 +14,7 @@ import * as actions from './core/actions.js';
 import { getBugById, getSelectedSprint, getSprintById, getBugsBySprint } from './core/selectors.js';
 import { debounce, qs } from './utils/dom.js';
 import { pluralize } from './utils/format.js';
+import { getCategoryLabel } from './domain/models.js';
 import { renderSidebar, sprintHref } from './views/sidebar.js';
 import { renderHeader } from './views/header.js';
 import { renderStats } from './views/statsPanel.js';
@@ -63,7 +64,7 @@ const renderers = {
   sidebar: memo(renderSidebar, (s) => [s.status, s.sprints, s.bugs, s.selected]),
   header: memo(renderHeader, (s) => [s.status, s.sprints, s.bugs, s.selected, s.error]),
   stats: memo(renderStats, (s) => [s.status, s.sprints, s.bugs, s.selected]),
-  bugs: memo(renderBugList, (s) => [s.status, s.bugs, s.selected, s.filter, s.query, s.pendingIds]),
+  bugs: memo(renderBugList, (s) => [s.status, s.bugs, s.catalog, s.selected, s.filter, s.query, s.pendingIds]),
 };
 
 function renderConnectionBadge(state) {
@@ -110,15 +111,16 @@ const ACTIONS = {
 
   'new-bug': () => {
     const sprint = getSelectedSprint(store.get());
-    if (sprint) openBugForm({ sprintId: sprint.id });
+    if (sprint) openBugForm({ sprintId: sprint.id, catalog: store.get().catalog });
   },
   'open-bug': withBug((bug) => openBugDetail(bug, {
     sprintName: getSprintById(store.get(), bug.sprintId)?.name ?? '',
+    categoryLabel: getCategoryLabel(store.get().catalog, bug.category),
     onEdit: (b) => ACTIONS['edit-bug'](b.id),
     onDelete: (b) => run(ACTIONS['delete-bug'], b.id),
     onToggle: (b) => actions.toggleBugResolved(b.id),
   })),
-  'edit-bug': withBug((bug) => openBugForm({ sprintId: bug.sprintId, bug })),
+  'edit-bug': withBug((bug) => openBugForm({ sprintId: bug.sprintId, bug, catalog: store.get().catalog })),
   'delete-bug': withBug(async (bug) => {
     await confirmDialog({
       title: 'Eliminar bug',

@@ -22,6 +22,7 @@ export const store = createStore({
   error: null,
   sprints: [],
   bugs: [],
+  catalog: { developers: [], categories: [] }, // desarrolladores y categorías (del backend)
   selected: 'overview', // 'overview' | sprintId
   filter: 'all',        // all | pending | resolved
   query: '',

@@ -15,3 +15,6 @@ export function sprintStatusBadge(status) {
   const meta = SPRINT_STATUS[status];
   return h('span', { class: `badge badge--${meta.tone}` }, meta.label);
 }
+
+export const categoryBadge = (label) =>
+  label ? h('span', { class: 'badge badge--neutral', title: 'Categoría' }, icon('tag'), label) : null;

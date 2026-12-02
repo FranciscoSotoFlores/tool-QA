@@ -22,7 +22,7 @@ export function getVisibleBugs(state) {
   return getScopeBugs(state).filter((bug) => {
     if (state.filter === 'pending' && bug.resolved) return false;
     if (state.filter === 'resolved' && !bug.resolved) return false;
-    return !query || normalize(`${bug.title} ${bug.description}`).includes(query);
+    return !query || normalize(`${bug.title} ${bug.description} ${bug.assignee ?? ''}`).includes(query);
   });
 }
 

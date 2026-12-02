@@ -4,14 +4,15 @@ import { formatDateTime } from '../utils/format.js';
 import { renderRichText } from '../utils/richText.js';
 import { openModal } from './modal.js';
 import { openLightbox } from './lightbox.js';
-import { severityBadge, statusBadge } from './badges.js';
+import { categoryBadge, severityBadge, statusBadge } from './badges.js';
 
 /**
  * @param {object} bug
- * @param {{ sprintName: string, onEdit: Function, onDelete: Function, onToggle: Function }} handlers
+ * @param {{ sprintName: string, categoryLabel: string, onEdit: Function, onDelete: Function, onToggle: Function }} handlers
  */
-export function openBugDetail(bug, { sprintName, onEdit, onDelete, onToggle }) {
+export function openBugDetail(bug, { sprintName, categoryLabel, onEdit, onDelete, onToggle }) {
   const dates = h('dl', { class: 'detail-dates' },
+    h('div', {}, h('dt', {}, 'Asignado a'), h('dd', {}, bug.assignee || 'Sin asignar')),
     h('div', {}, h('dt', {}, 'Reportado'), h('dd', {}, formatDateTime(bug.createdAt))),
     h('div', {}, h('dt', {}, 'Actualizado'), h('dd', {}, formatDateTime(bug.updatedAt))),
     h('div', {}, h('dt', {}, 'Resuelto'), h('dd', {}, bug.resolved ? formatDateTime(bug.resolvedAt) : '—')),
@@ -33,7 +34,7 @@ export function openBugDetail(bug, { sprintName, onEdit, onDelete, onToggle }) {
 
   const content = [
     h('div', { class: 'modal__body' },
-      h('div', { class: 'detail-badges' }, statusBadge(bug.resolved), severityBadge(bug.severity),
+      h('div', { class: 'detail-badges' }, statusBadge(bug.resolved), severityBadge(bug.severity), categoryBadge(categoryLabel),
         h('span', { class: 'badge badge--neutral' }, sprintName)),
       dates,
       h('section', { class: 'detail-section' }, h('h3', { class: 'detail-section__title' }, 'Descripción'), description),

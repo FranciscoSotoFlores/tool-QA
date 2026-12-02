@@ -3,7 +3,9 @@
  * ------------------------------------------------------------
  * Base de datos: la hoja de cálculo a la que está vinculado este script.
  *   - Hoja "Sprints": id | name | startDate | endDate | createdAt | updatedAt
- *   - Hoja "Bugs":    id | sprintId | title | description | severity | resolved | images | createdAt | updatedAt | resolvedAt
+ *   - Hoja "Bugs":    id | sprintId | title | description | severity | resolved | images | createdAt | updatedAt | resolvedAt | category | assignee
+ *     (las columnas nuevas se agregan siempre al FINAL para no mover datos existentes;
+ *      si faltan en la hoja, se crean solas en la primera llamada)
  * Imágenes: carpeta de Google Drive "QA Tracker - Evidencias".
  *
  * API (POST, cuerpo JSON en texto plano):
@@ -17,7 +19,7 @@
 const APP = Object.freeze({
   SHEETS: {
     sprints: { name: 'Sprints', headers: ['id', 'name', 'startDate', 'endDate', 'createdAt', 'updatedAt'] },
-    bugs: { name: 'Bugs', headers: ['id', 'sprintId', 'title', 'description', 'severity', 'resolved', 'images', 'createdAt', 'updatedAt', 'resolvedAt'] },
+    bugs: { name: 'Bugs', headers: ['id', 'sprintId', 'title', 'description', 'severity', 'resolved', 'images', 'createdAt', 'updatedAt', 'resolvedAt', 'category', 'assignee'] },
   },
   PROPS: { token: 'API_TOKEN', folderId: 'IMAGES_FOLDER_ID' },
   FOLDER_NAME: 'QA Tracker - Evidencias',
@@ -25,6 +27,31 @@ const APP = Object.freeze({
   DATE_FIELDS: ['startDate', 'endDate'],
   LIMITS: { sprintName: 80, bugTitle: 200, bugDescription: 20000, imagesPerBug: 10, imageBytes: 8 * 1024 * 1024 },
   LOCK_TIMEOUT_MS: 20000,
+});
+
+/**
+ * Catálogos que usa la app (se envían en bootstrap). Edita aquí para agregar o
+ * quitar desarrolladores o categorías y publica una nueva versión: la app se
+ * actualiza sola, sin tocar GitHub.
+ * Ojo: si renombras a un dev, los bugs ya asignados conservan el nombre anterior.
+ */
+const CATALOG = Object.freeze({
+  developers: [
+    'Victor Manuel Toro',
+    'Daniel Fernando Gómez Ortiz',
+    'Henry Mogollon',
+    'Juan Pablo Jimenez Osorio',
+    'Francisco Soto',
+  ],
+  categories: [
+    { value: 'frontend', label: 'Frontend' },
+    { value: 'backend', label: 'Backend' },
+    { value: 'database', label: 'Base de datos' },
+    { value: 'api', label: 'API / Integraciones' },
+    { value: 'ui', label: 'UI / UX' },
+    { value: 'infra', label: 'Infraestructura / DevOps' },
+    { value: 'other', label: 'Otro' },
+  ],
 });
 
 /* =========================================================================
@@ -93,7 +120,7 @@ const ROUTES = {
   },
 
   bootstrap: function () {
-    return { sprints: table_('sprints').all(), bugs: table_('bugs').all() };
+    return { sprints: table_('sprints').all(), bugs: table_('bugs').all(), catalog: CATALOG };
   },
 
   'sprints.create': function (p) {
@@ -154,9 +181,12 @@ const ROUTES = {
       const current = bugs.get(requireId_(p.id));
       if (!current) throw new AppError_('NOT_FOUND', 'Bug no encontrado.');
 
+      // Solo se validan los campos si se están editando (marcar resuelto no exige
+      // completar categoría/descripción en bugs antiguos que no las tenían).
       const merged = Object.assign({}, current);
-      ['title', 'description', 'severity'].forEach(function (k) { if (k in p) merged[k] = p[k]; });
-      Object.assign(merged, validateBug_(merged));
+      const editing = BUG_EDITABLE.filter(function (k) { return k in p; });
+      editing.forEach(function (k) { merged[k] = p[k]; });
+      if (editing.length) Object.assign(merged, validateBug_(merged, current.assignee));
 
       if ('resolved' in p) merged.resolved = p.resolved === true;
       if (merged.resolved !== current.resolved) merged.resolvedAt = merged.resolved ? nowIso_() : '';
@@ -207,15 +237,28 @@ function validateSprint_(p) {
   return { name: name, startDate: p.startDate, endDate: p.endDate };
 }
 
-function validateBug_(p) {
+const BUG_EDITABLE = ['title', 'description', 'severity', 'category', 'assignee'];
+
+/** `keepAssignee`: dev ya asignado que se acepta aunque haya salido de la lista. */
+function validateBug_(p, keepAssignee) {
   const title = String(p.title || '').trim();
   const description = String(p.description || '').replace(/\s+$/, '');
   const severity = p.severity || 'medium';
+  const category = String(p.category || '');
+  const assignee = String(p.assignee || '').trim();
+
   if (!title) throw new AppError_('VALIDATION', 'El título es obligatorio.');
   if (title.length > APP.LIMITS.bugTitle) throw new AppError_('VALIDATION', 'Título demasiado largo.');
+  if (!description.trim()) throw new AppError_('VALIDATION', 'La descripción es obligatoria.');
   if (description.length > APP.LIMITS.bugDescription) throw new AppError_('VALIDATION', 'Descripción demasiado larga.');
   if (APP.SEVERITIES.indexOf(severity) === -1) throw new AppError_('VALIDATION', 'Severidad inválida.');
-  return { title: title, description: description, severity: severity };
+  if (!CATALOG.categories.some(function (c) { return c.value === category; })) {
+    throw new AppError_('VALIDATION', 'Selecciona una categoría válida.');
+  }
+  if (assignee && assignee !== keepAssignee && CATALOG.developers.indexOf(assignee) === -1) {
+    throw new AppError_('VALIDATION', 'El desarrollador asignado no existe en la lista.');
+  }
+  return { title: title, description: description, severity: severity, category: category, assignee: assignee };
 }
 
 function requireId_(id) {
@@ -232,6 +275,12 @@ function table_(key) {
   const sheet = getSpreadsheet_().getSheetByName(def.name);
   if (!sheet) throw new AppError_('SETUP', 'No existe la hoja "' + def.name + '". Ejecuta setup() en Apps Script.');
   const width = def.headers.length;
+
+  // Migración automática: si la hoja tiene menos columnas que el esquema
+  // (p. ej. se agregaron campos nuevos), se completan los encabezados.
+  if (sheet.getLastColumn() < width) {
+    sheet.getRange(1, 1, 1, width).setNumberFormat('@').setValues([def.headers]).setFontWeight('bold');
+  }
 
   function rows() {
     const last = sheet.getLastRow();

@@ -30,12 +30,29 @@ function descriptionEditor(value) {
   return { textarea, editor };
 }
 
-export function openBugForm({ sprintId, bug = null }) {
+/** Opciones de un <select> con un primer ítem "vacío". */
+const selectOptions = (placeholder, items) => [
+  h('option', { value: '' }, placeholder),
+  ...items.map((item) => h('option', { value: item.value }, item.label)),
+];
+
+/**
+ * @param {{sprintId: string, bug?: object, catalog: {developers: string[], categories: {value: string, label: string}[]}}} opts
+ */
+export function openBugForm({ sprintId, bug = null, catalog }) {
   const isEdit = Boolean(bug);
 
   const title = h('input', { class: 'input', id: 'bug-title', name: 'title', maxlength: LIMITS.bugTitle, placeholder: 'Ej. El botón "Guardar" no responde en Safari', autocomplete: 'off', value: bug?.title ?? '' });
   const severity = h('select', { class: 'select', id: 'bug-severity', name: 'severity', value: bug?.severity ?? DEFAULT_SEVERITY },
     SEVERITIES.map((s) => h('option', { value: s.value }, s.label)));
+  const category = h('select', { class: 'select', id: 'bug-category', name: 'category', value: bug?.category ?? '' },
+    selectOptions('Selecciona una categoría', catalog.categories));
+  // Si el bug tiene un dev que ya no está en la lista, se conserva como opción
+  const devNames = bug?.assignee && !catalog.developers.includes(bug.assignee)
+    ? [...catalog.developers, bug.assignee]
+    : catalog.developers;
+  const assignee = h('select', { class: 'select', id: 'bug-assignee', name: 'assignee', value: bug?.assignee ?? '' },
+    selectOptions('Sin asignar', devNames.map((name) => ({ value: name, label: name }))));
   const { textarea, editor } = descriptionEditor(bug?.description ?? '');
   const picker = createImagePicker({ existing: bug?.images ?? [] });
   const alert = createFormAlert();
@@ -52,7 +69,6 @@ export function openBugForm({ sprintId, bug = null }) {
     label: 'Descripción / observaciones',
     control: textarea,
     hint: 'Escribe texto libre o listas (“- ” viñetas, “1. ” pasos). Enter continúa la lista.',
-    optional: true,
   });
   textarea.replaceWith(editor);
   editor.append(textarea);
@@ -62,7 +78,11 @@ export function openBugForm({ sprintId, bug = null }) {
     h('div', { class: 'modal__body' },
       alert.el,
       field({ label: 'Título', control: title }),
-      field({ label: 'Severidad', control: severity }),
+      h('div', { class: 'form-row' },
+        field({ label: 'Categoría', control: category }),
+        field({ label: 'Severidad', control: severity }),
+      ),
+      field({ label: 'Asignado a', control: assignee, optional: true, hint: 'Desarrollador responsable de corregirlo.' }),
       descriptionField,
       h('div', { class: 'field' },
         h('span', { class: 'field__label' }, 'Evidencias', h('span', { class: 'field__optional' }, ' (opcional)')),
@@ -90,8 +110,12 @@ export function openBugForm({ sprintId, bug = null }) {
       title: title.value,
       description: textarea.value,
       severity: severity.value,
+      category: category.value,
+      assignee: assignee.value,
     };
-    if (showFieldErrors(form, validateBug(data))) return;
+    // Un dev retirado de la lista se acepta solo si ya estaba asignado a este bug
+    const rules = { ...catalog, developers: devNames };
+    if (showFieldErrors(form, validateBug(data, rules))) return;
 
     const images = picker.getValue();
     const payload = isEdit

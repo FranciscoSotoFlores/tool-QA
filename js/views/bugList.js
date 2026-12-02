@@ -3,11 +3,12 @@ import { h, icon, qs, qsa } from '../utils/dom.js';
 import { formatDateTime, formatTimestampDate } from '../utils/format.js';
 import { toPlainText } from '../utils/richText.js';
 import { getScopeBugs, getSelectedSprint, getVisibleBugs } from '../core/selectors.js';
-import { severityBadge, statusBadge } from '../ui/badges.js';
+import { categoryBadge, severityBadge, statusBadge } from '../ui/badges.js';
+import { getCategoryLabel } from '../domain/models.js';
 
 const EXCERPT_LENGTH = 180;
 
-function bugCard(bug, busy) {
+function bugCard(bug, busy, catalog) {
   const excerpt = toPlainText(bug.description);
   return h('li', { class: 'bug-card', dataset: { resolved: String(bug.resolved) } },
     h('button', {
@@ -25,6 +26,8 @@ function bugCard(bug, busy) {
       h('div', { class: 'bug-card__meta' },
         statusBadge(bug.resolved),
         severityBadge(bug.severity),
+        categoryBadge(getCategoryLabel(catalog, bug.category)),
+        h('span', { class: 'meta-item', title: 'Asignado a' }, icon('user'), bug.assignee || 'Sin asignar'),
         h('span', { class: 'meta-item', title: formatDateTime(bug.createdAt) }, icon('calendar'), `Reportado ${formatTimestampDate(bug.createdAt)}`),
         bug.resolved && bug.resolvedAt && h('span', { class: 'meta-item', title: formatDateTime(bug.resolvedAt) }, icon('check'), `Resuelto ${formatTimestampDate(bug.resolvedAt)}`),
         bug.images?.length > 0 && h('span', { class: 'meta-item' }, icon('image'), bug.images.length),
@@ -69,6 +72,6 @@ export function renderBugList(state) {
   qs('#bugs-title').textContent = bugs.length === total ? `Bugs (${total})` : `Bugs (${bugs.length} de ${total})`;
 
   qs('#bug-list').replaceChildren(...(bugs.length
-    ? bugs.map((bug) => bugCard(bug, state.pendingIds.has(bug.id)))
+    ? bugs.map((bug) => bugCard(bug, state.pendingIds.has(bug.id), state.catalog))
     : [emptyList(state)]));
 }

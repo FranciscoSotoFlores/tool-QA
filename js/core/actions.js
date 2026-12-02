@@ -5,7 +5,7 @@
 import { store } from './store.js';
 import { getSprintById } from './selectors.js';
 import { getRepository, NotConfiguredError } from '../services/repository.js';
-import { sortBugs, sortSprints } from '../domain/models.js';
+import { normalizeCatalog, sortBugs, sortSprints } from '../domain/models.js';
 import { toast } from '../ui/toast.js';
 
 const repo = () => getRepository();
@@ -50,9 +50,10 @@ export async function loadData() {
 
   store.set({ status: 'loading', error: null });
   try {
-    const { sprints, bugs } = await repository.loadAll();
+    const { sprints, bugs, catalog } = await repository.loadAll();
     store.set((s) => ({
       status: 'ready',
+      catalog: normalizeCatalog(catalog),
       sprints: sortSprints(sprints),
       bugs: sortBugs(bugs),
       selected: s.selected === 'overview' || sprints.some((sp) => sp.id === s.selected) ? s.selected : 'overview',
