@@ -5,7 +5,7 @@
  *   - "Sprints":   id | name | startDate | endDate | createdAt | updatedAt
  *   - "Bugs":      id | sprintId | title | description | severity | resolved | images | createdAt | updatedAt
  *                  | resolvedAt | category | assignee | status | reopenCount | reportedBy
- *   - "Usuarios":  id | nombre | rol (QA/Dev) | activo (SI/NO) | tokenHash | tokenCreado
+ *   - "Usuarios":  id | nombre | rol (QA/Dev) | activo (SI/NO) | tokenHash | tokenCreado | email
  *   - "Historial": id | bugId | at | userId | userName | userRole | action | fromStatus | toStatus | comment
  *   Las columnas nuevas se agregan siempre al FINAL y las hojas que falten se crean
  *   solas en la primera llamada: no hay que migrar nada a mano.
@@ -13,6 +13,12 @@
  *
  * Acceso: cada persona tiene su propio token (menú "QA Tracker" de la hoja).
  * En la hoja solo se guarda el hash SHA-256 del token, nunca el token.
+ *
+ * Correos (desde la cuenta que implementa el script), a quien tenga email en "Usuarios":
+ *   - QA asigna un bug a un dev        → al dev
+ *   - el dev lo envía a verificación   → a QA
+ *   - QA rechaza la corrección         → al dev asignado (con el motivo)
+ * Los correos de las personas van en la hoja (no en este archivo, que es público en GitHub).
  *
  * API (POST, cuerpo JSON en texto plano):
  *   { "action": "bugs.create", "token": "…", "payload": { … } }
@@ -29,16 +35,18 @@ const APP = Object.freeze({
         'resolvedAt', 'category', 'assignee', 'status', 'reopenCount', 'reportedBy'],
       normalize: normalizeBug_,
     },
-    users: { name: 'Usuarios', headers: ['id', 'nombre', 'rol', 'activo', 'tokenHash', 'tokenCreado'] },
+    users: { name: 'Usuarios', headers: ['id', 'nombre', 'rol', 'activo', 'tokenHash', 'tokenCreado', 'email'] },
     history: { name: 'Historial', headers: ['id', 'bugId', 'at', 'userId', 'userName', 'userRole', 'action', 'fromStatus', 'toStatus', 'comment'] },
   },
-  PROPS: { token: 'API_TOKEN', legacyDisabled: 'LEGACY_TOKEN_DISABLED', folderId: 'IMAGES_FOLDER_ID' },
+  PROPS: { token: 'API_TOKEN', legacyDisabled: 'LEGACY_TOKEN_DISABLED', folderId: 'IMAGES_FOLDER_ID', appUrl: 'APP_URL' },
   FOLDER_NAME: 'QA Tracker - Evidencias',
   SEVERITIES: ['low', 'medium', 'high', 'critical'],
   DATE_FIELDS: ['startDate', 'endDate'],
   LIMITS: { sprintName: 80, bugTitle: 200, bugDescription: 20000, comment: 2000, imagesPerBug: 10, imageBytes: 8 * 1024 * 1024 },
   LOCK_TIMEOUT_MS: 20000,
 });
+
+const SEVERITY_LABELS = { low: 'Baja', medium: 'Media', high: 'Alta', critical: 'Crítica' };
 
 /** Usuarios con los que se crea la hoja "Usuarios" la primera vez. Después se gestionan en la hoja. */
 const INITIAL_USERS = [
@@ -92,6 +100,7 @@ function setup() {
   const folder = getImagesFolder_();
   Logger.log('✅ Configuración completada.');
   Logger.log('📁 Carpeta de evidencias: ' + folder.getUrl());
+  Logger.log('✉️ Correos disponibles hoy: ' + MailApp.getRemainingDailyQuota() + ' (llena la columna "email" de la hoja Usuarios).');
   Logger.log('👤 Genera el token de cada persona desde la hoja: menú QA Tracker → Generar token.');
 }
 
@@ -196,7 +205,11 @@ function doPost(e) {
 
     const handler = ROUTES[request.action];
     if (!handler) throw new AppError_('NOT_FOUND', 'Acción no soportada: ' + request.action);
-    return json_({ ok: true, data: handler(request.payload || {}, user) });
+    outbox_ = [];
+    const data = handler(request.payload || {}, user);
+    // Los correos se envían después de guardar y fuera del bloqueo: si fallan, el cambio ya está hecho.
+    sendOutbox_(resolveAppUrl_(request.appUrl));
+    return json_({ ok: true, data: data });
   } catch (err) {
     const known = err instanceof AppError_;
     if (!known) console.error(err);
@@ -280,6 +293,7 @@ const ROUTES = {
       });
       table_('bugs').insert(bug);
       logHistory_(bug, user, 'created', { to: 'pending', comment: bug.assignee ? 'Asignado a ' + bug.assignee : '' });
+      if (bug.assignee) notify_('assigned', bug, user);
       return bug;
     });
   },
@@ -319,6 +333,7 @@ const ROUTES = {
       if (changed.length) logHistory_(merged, user, 'edited', { comment: 'Cambió: ' + changed.join(', ') });
       if (merged.assignee !== current.assignee) {
         logHistory_(merged, user, 'assigned', { comment: merged.assignee ? 'Asignado a ' + merged.assignee : 'Sin asignar' });
+        if (merged.assignee) notify_('assigned', merged, user);
       }
       return merged;
     });
@@ -370,6 +385,7 @@ const ROUTES = {
 
       bugs.update(updated);
       const entry = logHistory_(updated, user, p.action, { from: bug.status, to: rule.to, comment: comment });
+      if (p.action === 'submit' || p.action === 'reject') notify_(p.action, updated, user, comment);
       return { bug: updated, entry: entry };
     });
   },
@@ -454,6 +470,7 @@ function getUsers_() {
       role: u.rol.trim().toLowerCase() === 'qa' ? 'qa' : 'dev',
       active: !/^(no|false|0)$/i.test(u.activo.trim()),
       tokenHash: u.tokenHash,
+      email: EMAIL_RE.test(u.email.trim()) ? u.email.trim() : '',
     };
   }).filter(function (u) { return u.name; });
 }
@@ -517,6 +534,140 @@ function normalizeBug_(bug) {
   bug.resolved = bug.status === 'resolved';
   bug.reopenCount = Number(bug.reopenCount) || 0;
   return bug;
+}
+
+/* =========================================================================
+ * Notificaciones por correo
+ * ========================================================================= */
+
+const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+
+/** Notificaciones pendientes de la petición actual (se envían al final de doPost). */
+let outbox_ = [];
+
+const MAIL_TEMPLATES = {
+  assigned: {
+    subject: 'Te asignaron un bug',
+    intro: function (n) { return n.actor.name + ' te asignó este bug.'; },
+    accent: '#2370cd',
+    noteLabel: '',
+  },
+  submit: {
+    subject: 'Bug por verificar',
+    intro: function (n) { return n.actor.name + ' corrigió este bug y lo envió a verificación de QA.'; },
+    accent: '#c2489b',
+    noteLabel: 'Observación del desarrollador',
+  },
+  reject: {
+    subject: 'Corrección rechazada',
+    intro: function (n) { return n.actor.name + ' rechazó la corrección. El bug volvió a Pendiente.'; },
+    accent: '#dc3c3d',
+    noteLabel: 'Motivo del rechazo',
+  },
+};
+
+function notify_(type, bug, actor, comment) {
+  outbox_.push({ type: type, bug: Object.assign({}, bug), actor: actor, comment: comment || '' });
+}
+
+/** QA (para "por verificar") o el dev asignado. Nunca a quien hizo la acción. */
+function recipientsFor_(n, users) {
+  return users
+    .filter(function (u) {
+      if (!u.active || !u.email || u.id === n.actor.id) return false;
+      return n.type === 'submit' ? u.role === 'qa' : u.name === n.bug.assignee;
+    })
+    .map(function (u) { return u.email; });
+}
+
+function sendOutbox_(appUrl) {
+  if (!outbox_.length) return;
+  const queue = outbox_;
+  outbox_ = [];
+  try {
+    const users = getUsers_();
+    queue.forEach(function (n) {
+      try {
+        const to = recipientsFor_(n, users);
+        if (!to.length) return;
+        const sprint = table_('sprints').get(n.bug.sprintId);
+        const mail = buildMail_(n, sprint ? sprint.name : '', appUrl);
+        MailApp.sendEmail({ to: to.join(','), subject: mail.subject, body: mail.text, htmlBody: mail.html, name: 'QA Tracker' });
+      } catch (e) {
+        console.warn('No se pudo enviar el correo (' + n.type + '): ' + e.message);
+      }
+    });
+  } catch (e) {
+    console.warn('No se pudieron enviar las notificaciones: ' + e.message);
+  }
+}
+
+/**
+ * Enlace a la app: propiedad APP_URL del script o, si no existe, la dirección
+ * desde la que se usa la app, solo si es de GitHub Pages (evita enlaces arbitrarios).
+ */
+function resolveAppUrl_(url) {
+  const fixed = PropertiesService.getScriptProperties().getProperty(APP.PROPS.appUrl);
+  if (fixed) return fixed;
+  return typeof url === 'string' && /^https:\/\/[a-z0-9-]+\.github\.io\/[^\s#?"'<>]*$/i.test(url) ? url : '';
+}
+
+function buildMail_(n, sprintName, appUrl) {
+  const t = MAIL_TEMPLATES[n.type];
+  const bug = n.bug;
+  const title = String(bug.title).replace(/\s+/g, ' ');
+  const category = (CATEGORIES.filter(function (c) { return c.value === bug.category; })[0] || {}).label || bug.category || '—';
+  const link = appUrl ? appUrl + '#bug/' + encodeURIComponent(bug.id) : '';
+  const excerpt = toPlain_(bug.description).slice(0, 500);
+  const fields = [
+    ['Sprint', sprintName || '—'],
+    ['Severidad', SEVERITY_LABELS[bug.severity] || bug.severity],
+    ['Categoría', category],
+    ['Asignado a', bug.assignee || 'Sin asignar'],
+  ];
+  if (bug.reopenCount > 0) fields.push(['Veces reabierto', String(bug.reopenCount)]);
+
+  const subject = '[QA Tracker] ' + t.subject + ': ' + (title.length > 120 ? title.slice(0, 117) + '…' : title);
+
+  const text = [t.intro(n), '', title, '']
+    .concat(fields.map(function (f) { return f[0] + ': ' + f[1]; }))
+    .concat(n.comment ? ['', t.noteLabel + ':', n.comment] : [])
+    .concat(excerpt ? ['', 'Descripción:', excerpt] : [])
+    .concat(link ? ['', 'Ver bug: ' + link] : [])
+    .join('\n');
+
+  const esc = escapeHtml_;
+  const html =
+    '<div style="font:14px/1.5 Arial,Helvetica,sans-serif;color:#191919;max-width:560px">' +
+    '<p style="margin:0 0 12px">' + esc(t.intro(n)) + '</p>' +
+    '<div style="border:1px solid #e4e4e7;border-top:4px solid ' + t.accent + ';border-radius:10px;padding:16px">' +
+    '<h2 style="margin:0 0 12px;font-size:18px">' + esc(title) + '</h2>' +
+    '<table style="border-collapse:collapse;font-size:13px">' +
+    fields.map(function (f) {
+      return '<tr><td style="padding:2px 16px 2px 0;color:#5f5f66">' + esc(f[0]) + '</td><td style="padding:2px 0">' + esc(f[1]) + '</td></tr>';
+    }).join('') +
+    '</table>' +
+    (n.comment
+      ? '<p style="margin:16px 0 4px;font-size:12px;font-weight:bold;color:#5f5f66;text-transform:uppercase">' + esc(t.noteLabel) + '</p>' +
+        '<div style="white-space:pre-wrap;border-left:3px solid ' + t.accent + ';background:#f2f2f4;padding:8px 12px">' + esc(n.comment) + '</div>'
+      : '') +
+    (excerpt
+      ? '<p style="margin:16px 0 4px;font-size:12px;font-weight:bold;color:#5f5f66;text-transform:uppercase">Descripción</p>' +
+        '<div style="white-space:pre-wrap;color:#5f5f66;font-size:13px">' + esc(excerpt) + '</div>'
+      : '') +
+    (link
+      ? '<p style="margin:20px 0 0"><a href="' + esc(link) + '" style="background:#2370cd;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;display:inline-block">Ver bug</a></p>'
+      : '') +
+    '</div>' +
+    '<p style="margin:12px 0 0;font-size:12px;color:#85858c">Notificación automática de QA Tracker.</p>' +
+    '</div>';
+
+  return { subject: subject, text: text, html: html };
+}
+
+/** Descripción (texto con listas) → texto plano compacto. */
+function toPlain_(text) {
+  return String(text || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /* =========================================================================
@@ -651,7 +802,7 @@ function ensureSheet_(ss, def, key) {
 }
 
 function seedUsers_(sheet) {
-  const rows = INITIAL_USERS.map(function (u) { return [Utilities.getUuid(), u.name, u.role, 'SI', '', '']; });
+  const rows = INITIAL_USERS.map(function (u) { return [Utilities.getUuid(), u.name, u.role, 'SI', '', '', '']; });
   sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
   const max = sheet.getMaxRows() - 1;
   sheet.getRange(2, 3, max, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['QA', 'Dev'], true).build());

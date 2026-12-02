@@ -22,6 +22,7 @@ Se publica en **GitHub Pages** y guarda los datos en **Google Sheets** (las imá
 - **Flujo de estados**: `Pendiente → En progreso → Por verificar → Resuelto`.
   - El dev pulsa **Iniciar** y después **Enviar a QA** con una observación opcional (qué corrigió y dónde probarlo).
   - QA **aprueba** el bug (pasa a resuelto) o lo **rechaza** con un motivo obligatorio (vuelve a pendiente). También puede **reabrir** un bug resuelto. Cada rechazo o reapertura suma al contador **Reabierto ×N**.
+- **Notificaciones por correo**: cuando QA asigna un bug (al dev), cuando un dev lo envía a verificación (a QA, con la observación) y cuando QA rechaza la corrección (al dev, con el motivo). Traen un botón **Ver bug** que abre la app directamente en ese bug.
 - **Historial de actividad** en el detalle de cada bug: quién hizo qué y cuándo, cambios de estado, observaciones y **comentarios**.
 - **Mi bandeja**: lo que espera una acción tuya (dev: sus bugs pendientes o en progreso; QA: lo que está por verificar). Tiene un contador en la lista y en cada sprint del menú lateral.
 - **Búsqueda** y **filtros** por estado, desarrollador y categoría.
@@ -89,7 +90,11 @@ tool-QA/
 4. Copia el token que aparece y **envíaselo a esa persona por un canal privado**. No se vuelve a mostrar: en la hoja solo queda su hash.
 5. Repite el paso para cada persona.
 
-Para sumar a alguien, agrega una fila con su **nombre**, el **rol** (`QA` o `Dev`) y **activo** = `SI`, y genera su token. Para quitarle el acceso, pon **activo** = `NO` o usa **Revocar token del usuario seleccionado**.
+6. Llena la columna **email** de cada persona para que reciba las notificaciones. Si una persona no tiene email, no recibe correos.
+
+Los correos se guardan en la hoja (que es privada) y no en `Code.gs`, porque el código queda público en GitHub. Salen desde la cuenta que implementó el script.
+
+Para sumar a alguien, agrega una fila con su **nombre**, el **rol** (`QA` o `Dev`), **activo** = `SI` y su **email**, y genera su token. Para quitarle el acceso, pon **activo** = `NO` o usa **Revocar token del usuario seleccionado**.
 
 ### 4. Implementar como Aplicación web
 
@@ -144,6 +149,7 @@ La URL no es secreta, por eso está en `js/config.js`. El token **nunca** va en 
 |---|---|
 | Cambiar el código del backend | Edita `Code.gs` → **Implementar → Gestionar implementaciones → ✏ Editar → Versión: Nueva versión → Implementar**. Así la URL **no cambia**. |
 | Agregar o quitar personas, o cambiar su rol | En la hoja **Usuarios** (ver paso 3b). La lista de desarrolladores de la app son los usuarios **Dev** con activo = `SI`. Los bugs ya asignados conservan su nombre. No hace falta publicar una versión nueva. |
+| Dejar de enviar correos a alguien | Borra su **email** en la hoja Usuarios. |
 | Agregar o quitar categorías | Edita `CATEGORIES` al inicio de `Code.gs` y publica una **nueva versión**. |
 | Token filtrado o perdido | Selecciona a la persona en **Usuarios** → **QA Tracker → Generar token** (el anterior deja de funcionar) y entrégale el nuevo. |
 | Token compartido antiguo | Mientras exista, entra como QA ("Token compartido", con aviso en la app). Cuando todos usen su token: **QA Tracker → Desactivar token compartido**. |
@@ -157,6 +163,7 @@ La URL no es secreta, por eso está en `js/config.js`. El token **nunca** va en 
 - **"Token de acceso inválido o revocado"**: genera un token nuevo para esa persona desde el menú **QA Tracker**.
 - **"Tu acceso está desactivado"**: en la hoja **Usuarios**, la columna *activo* de esa persona está en `NO`.
 - **"Solo QA puede realizar esta acción"** o **"Este bug está asignado a…"**: el rol o la asignación no permiten esa acción. Los permisos se validan en el servidor.
+- **No llegan los correos**: revisa que la persona tenga un **email** válido en Usuarios, que esté activa y que no haya sido ella misma quien hizo la acción (nadie recibe correos de sus propias acciones). Revisa también la carpeta de spam. Los errores de envío quedan en *Apps Script → Ejecuciones*; el bug se guarda igual.
 - **No veo el menú QA Tracker**: recarga la hoja después de pegar el nuevo `Code.gs`.
 - **Las imágenes no se ven**: algunos dominios de Workspace bloquean compartir "cualquiera con el enlace". Pide permiso al administrador o usa una cuenta personal para el script.
 - **Cambié `Code.gs` y no se aplica**: tienes que publicar una **nueva versión** de la implementación (ver Mantenimiento).

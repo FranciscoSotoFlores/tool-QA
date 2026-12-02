@@ -30,7 +30,8 @@ export function createRemoteAdapter({ url, token }) {
       response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action, token, payload }),
+        // appUrl: para que los correos de notificación enlacen a esta app
+        body: JSON.stringify({ action, token, payload, appUrl: location.origin + location.pathname }),
         redirect: 'follow',
         signal: controller.signal,
       });

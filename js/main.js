@@ -33,7 +33,27 @@ import { injectIconSprite } from './ui/icons.js';
 // Primero los iconos: el HTML estático y las vistas los referencian con <use href="#i-…">
 injectIconSprite();
 
-/* Enrutado por hash: #overview | #sprint/<id> ---------------------------- */
+/* Enrutado por hash: #overview | #sprint/<id> | #bug/<id> (enlace de los correos) */
+
+const bugFromHash = () => {
+  const match = location.hash.match(/^#bug\/(.+)$/);
+  return match ? decodeURIComponent(match[1]) : null;
+};
+/** Bug pedido por enlace: se abre en cuanto los datos estén cargados. */
+let pendingBugLink = bugFromHash();
+
+function openPendingBugLink(state) {
+  if (!pendingBugLink || state.status !== 'ready') return;
+  const id = pendingBugLink;
+  pendingBugLink = null;
+  // Fuera del ciclo de notificación del store
+  queueMicrotask(() => {
+    const bug = getBugById(store.get(), id);
+    if (!bug) return toast('Ese bug ya no existe.', { type: 'error' });
+    actions.selectView(bug.sprintId);
+    ACTIONS['open-bug'](bug.id);
+  });
+}
 
 function viewFromHash() {
   const match = location.hash.match(/^#sprint\/(.+)$/);
@@ -42,6 +62,8 @@ function viewFromHash() {
 const hashForView = (view) => (view === 'overview' ? '#overview' : sprintHref(view));
 
 window.addEventListener('hashchange', () => {
+  pendingBugLink = bugFromHash();
+  if (pendingBugLink) return openPendingBugLink(store.get());
   const view = viewFromHash();
   if (view !== store.get().selected) actions.selectView(view);
   qs('#main').focus({ preventScroll: true });
@@ -99,6 +121,7 @@ function renderUser({ me }) {
 }
 
 store.subscribe((state) => {
+  openPendingBugLink(state);
   renderUser(state);
   Object.values(renderers).forEach((render) => render(state));
   renderConnectionBadge(state);
