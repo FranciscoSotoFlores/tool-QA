@@ -92,13 +92,6 @@ const renderers = {
   ]),
 };
 
-function renderConnectionBadge(state) {
-  const badge = qs('#mode-badge');
-  badge.hidden = state.status !== 'ready';
-  badge.textContent = 'Google Sheets';
-  badge.title = 'Datos sincronizados con Google Sheets';
-}
-
 /** Usuario conectado + rol en <body data-role> (la CSS oculta lo que es solo de QA). */
 let lastMe;
 function renderUser({ me }) {
@@ -124,7 +117,6 @@ store.subscribe((state) => {
   openPendingBugLink(state);
   renderUser(state);
   Object.values(renderers).forEach((render) => render(state));
-  renderConnectionBadge(state);
   const hash = hashForView(state.selected);
   if (state.status === 'ready' && location.hash !== hash) history.replaceState(null, '', hash);
 });
