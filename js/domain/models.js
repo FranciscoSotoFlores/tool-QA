@@ -191,4 +191,16 @@ export function computeStats(bugs) {
 export const sortSprints = (list) =>
   [...list].sort((a, b) => b.startDate.localeCompare(a.startDate) || b.createdAt.localeCompare(a.createdAt));
 
-export const sortBugs = (list) => [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+/** Peso de la severidad para ordenar: Crítica (3) → Baja (0). */
+const severityRank = (bug) => Math.max(0, SEVERITIES.findIndex((s) => s.value === bug.severity));
+
+/** Orden del flujo: Pendiente (0) → En progreso → Por verificar → Resuelto (3). */
+const statusRank = (bug) => STATUSES.findIndex((s) => s.value === bugStatus(bug));
+
+/**
+ * Primero por estado (pendientes, en progreso, por verificar, resueltos); dentro de
+ * cada estado, por severidad (Crítica primero, Baja al final) y luego el más reciente.
+ */
+export const sortBugs = (list) =>
+  [...list].sort((a, b) =>
+    statusRank(a) - statusRank(b) || severityRank(b) - severityRank(a) || b.createdAt.localeCompare(a.createdAt));

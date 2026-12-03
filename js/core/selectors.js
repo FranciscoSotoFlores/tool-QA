@@ -1,5 +1,5 @@
 /** Selectores puros: derivan datos del estado sin modificarlo. */
-import { bugStatus, computeStats, isInInbox } from '../domain/models.js';
+import { bugStatus, computeStats, isInInbox, sortBugs } from '../domain/models.js';
 
 const normalize = (text) => String(text).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').trim();
 
@@ -22,15 +22,16 @@ export function getScopeBugs(state) {
   return sprint ? getBugsBySprint(state, sprint.id) : state.bugs;
 }
 
+/** Bugs de la lista, ya filtrados y ordenados por severidad (se reordena si se edita la severidad). */
 export function getVisibleBugs(state) {
   const query = normalize(state.query);
-  return getScopeBugs(state).filter((bug) => {
+  return sortBugs(getScopeBugs(state).filter((bug) => {
     if (state.filter === 'mine' && !isInInbox(bug, state.me)) return false;
     if (!matchesStatus(bug, state.statusFilter)) return false;
     if (!matchesAssignee(bug, state.assigneeFilter)) return false;
     if (state.categoryFilter && bug.category !== state.categoryFilter) return false;
     return !query || normalize(`${bug.title} ${bug.description} ${bug.assignee ?? ''}`).includes(query);
-  });
+  }));
 }
 
 function matchesStatus(bug, filter) {
