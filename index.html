@@ -88,16 +88,28 @@
       <section class="bugs-section" id="bugs-section" aria-labelledby="bugs-title" hidden>
         <div class="bugs-section__head">
           <h2 class="section-title" id="bugs-title">Bugs</h2>
-          <button class="btn btn--primary qa-only" type="button" data-action="new-bug">
-            <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
-            <span>Nuevo bug</span>
-          </button>
+          <div class="bugs-section__actions">
+            <div class="segmented" id="layout-toggle" role="group" aria-label="Cómo ver los bugs">
+              <button type="button" class="segmented__item" data-layout="list" aria-pressed="true" title="Vista de lista">
+                <svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>
+                <span>Lista</span>
+              </button>
+              <button type="button" class="segmented__item" data-layout="board" aria-pressed="false" title="Tablero por estado">
+                <svg class="icon" aria-hidden="true"><use href="#i-board"/></svg>
+                <span>Tablero</span>
+              </button>
+            </div>
+            <button class="btn btn--primary qa-only" type="button" data-action="new-bug" aria-keyshortcuts="N" title="Nuevo bug (N)">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+              <span>Nuevo bug</span>
+            </button>
+          </div>
         </div>
         <div class="toolbar">
           <label class="search">
             <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
             <span class="sr-only">Buscar bugs</span>
-            <input class="input search__input" id="search" type="search" placeholder="Buscar por título, descripción o desarrollador…" autocomplete="off">
+            <input class="input search__input" id="search" type="search" placeholder="Buscar por título, descripción o desarrollador…  ( / )" autocomplete="off" aria-keyshortcuts="/">
           </label>
           <div class="segmented" id="filter" role="group" aria-label="Qué bugs ver">
             <button type="button" class="segmented__item" data-filter="all" aria-pressed="true">Todos</button>
@@ -131,6 +143,7 @@
           </div>
         </div>
         <ul class="bug-list" id="bug-list"></ul>
+        <div class="board" id="bug-board" hidden></div>
         <div class="list-pagination" id="bug-pagination" hidden></div>
       </section>
     </main>

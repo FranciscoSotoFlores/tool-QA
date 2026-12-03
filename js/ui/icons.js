@@ -16,6 +16,7 @@ const ICONS = Object.freeze({
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  board: '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="11" rx="1.5"/><rect x="16" y="4" width="5" height="7" rx="1.5"/>',
   'list-ordered': '<path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M3.5 15a1.5 1.5 0 0 1 3 .3c0 .9-3 2.7-3 2.7h3"/>',
   chart: '<path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-3"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',

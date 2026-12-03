@@ -88,8 +88,6 @@ export function openBugForm({ sprintId, bug = null, catalog }) {
     ),
   );
 
-  form.addEventListener('paste', picker.handlePaste);
-
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     alert.hide();
@@ -126,5 +124,7 @@ export function openBugForm({ sprintId, bug = null, catalog }) {
   });
 
   modal = openModal({ title: isEdit ? 'Editar bug' : 'Reportar bug', content: form, size: 'lg' });
+  // Ctrl+V con una captura en cualquier parte del modal la agrega como evidencia
+  modal.dialog.addEventListener('paste', picker.handlePaste);
   title.focus();
 }

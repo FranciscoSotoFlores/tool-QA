@@ -26,6 +26,10 @@ Se publica en **GitHub Pages** y guarda los datos en **Google Sheets** (las imá
 - **Historial de actividad** en el detalle de cada bug: quién hizo qué y cuándo, cambios de estado, observaciones y **comentarios**.
 - **Mi bandeja**: lo que espera una acción tuya (dev: sus bugs pendientes o en progreso; QA: lo que está por verificar). Tiene un contador en la lista y en cada sprint del menú lateral.
 - **Búsqueda** y **filtros** por estado, desarrollador y categoría.
+- **Lista o tablero (Kanban)**: en cada sprint se puede ver la lista paginada o un tablero con una columna por estado (Pendiente, En progreso, Por verificar, Resuelto). La elección se recuerda en cada navegador.
+- **Pegar capturas**: al reportar o editar un bug, Ctrl+V con una captura en el portapapeles la agrega como evidencia, sin guardarla antes como archivo.
+- **Atajos de teclado**: `N` nuevo bug (QA, dentro de un sprint), `/` buscar, `Esc` cerrar ventanas o limpiar la búsqueda.
+- **Actualización automática**: cada minuto la app trae los cambios del resto del equipo, sin recargar. Se pausa con la pestaña oculta o con una ventana abierta.
 - **Equipo** (menú lateral): una tarjeta por desarrollador con sus bugs asignados y cuántos están pendientes, en progreso, por verificar y resueltos. Se puede ver para todos los sprints o para uno en particular, y avisa cuántos bugs siguen sin asignar.
 - **Indicadores**: total y tasa de resolución, más pendientes, en progreso, por verificar y resueltos, por sprint y en general.
 - **Gráficos SVG** (sin librerías): dona por estado, barras por severidad y barras apiladas por sprint. Tienen tooltip, se pueden usar con teclado y traen una tabla de datos accesible. Los colores de los estados están validados para personas con daltonismo.

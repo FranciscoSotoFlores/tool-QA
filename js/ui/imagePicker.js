@@ -9,6 +9,17 @@ import { LIMITS } from '../domain/models.js';
 import { toast } from './toast.js';
 import { openLightbox } from './lightbox.js';
 
+/** Imágenes del portapapeles: `files` o, en algunos navegadores, solo `items`. */
+function clipboardImages(data) {
+  if (!data) return [];
+  const files = [...data.files].filter((f) => f.type.startsWith('image/'));
+  if (files.length) return files;
+  return [...data.items]
+    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    .map((item) => item.getAsFile())
+    .filter(Boolean);
+}
+
 export function createImagePicker({ existing = [], max = LIMITS.imagesPerBug } = {}) {
   let kept = [...existing];
   let added = [];
@@ -84,9 +95,12 @@ export function createImagePicker({ existing = [], max = LIMITS.imagesPerBug } =
 
   return {
     element: h('div', { class: 'image-picker field' }, input, dropzone, status, grid),
-    /** Para usar con el evento paste del formulario. */
+    /**
+     * Para el evento paste del modal: agrega las imágenes del portapapeles (capturas
+     * de pantalla o imágenes copiadas). Si solo hay texto, no interfiere con el pegado normal.
+     */
     handlePaste(e) {
-      const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+      const files = clipboardImages(e.clipboardData);
       if (files.length) {
         e.preventDefault();
         addFiles(files);

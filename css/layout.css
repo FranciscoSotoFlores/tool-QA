@@ -116,7 +116,8 @@
 
 /* Sección de bugs --------------------------------------------------------- */
 .bugs-section { display: grid; gap: var(--space-4); }
-.bugs-section__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.bugs-section__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.bugs-section__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 .search { position: relative; flex: 1 1 16rem; display: block; }
 .search > .icon { position: absolute; left: var(--space-3); top: 50%; translate: 0 -50%; color: var(--color-text-3); pointer-events: none; }
@@ -131,6 +132,48 @@
 .filter-select:has(.is-active) > .icon { color: var(--color-primary-text); }
 
 .bug-list { display: grid; gap: var(--space-2); }
+
+/* Tablero (Kanban) -------------------------------------------------------- */
+.board {
+  display: grid; grid-template-columns: repeat(4, minmax(13rem, 1fr)); gap: var(--space-3);
+  overflow-x: auto; padding-bottom: var(--space-2);
+  scroll-snap-type: x proximity; overscroll-behavior-x: contain;
+}
+.board-col {
+  display: flex; flex-direction: column; min-width: 0; scroll-snap-align: start;
+  background: var(--color-surface-2); border-radius: var(--radius-md); padding: var(--space-3);
+}
+.board-col__head { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-1) var(--space-3); }
+.board-col__head .kpi-dot { flex: none; }
+.board-col__title { font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.board-col__count {
+  margin-left: auto; min-width: 1.5rem; padding: 0 var(--space-2); border-radius: var(--radius-full);
+  background: var(--color-surface); color: var(--color-text-2); font-size: var(--fs-xs); text-align: center; font-variant-numeric: tabular-nums;
+}
+/* Cada columna se desplaza por dentro: la página no crece con columnas largas */
+.board-col__list { display: grid; gap: var(--space-2); align-content: start; max-height: 70vh; overflow-y: auto; margin: 0 calc(var(--space-1) * -1); padding: 0 var(--space-1) var(--space-1); }
+.board-col__empty {
+  display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+  padding: var(--space-6) 0; font-size: var(--fs-xs); color: var(--color-text-3);
+}
+.board-card {
+  display: grid; gap: var(--space-2); padding: var(--space-3);
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+.board-card:hover { border-color: var(--color-border-strong); }
+.board-card[data-inbox="true"] { box-shadow: inset 3px 0 0 var(--color-primary); }
+.board-card__title {
+  all: unset; cursor: pointer; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--color-text);
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.board-card__title:hover { color: var(--color-primary-text); }
+.board-card__title:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
+.board-col[data-status="resolved"] .board-card__title { color: var(--color-text-2); }
+.board-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--fs-xs); color: var(--color-text-3); }
+.board-card__meta .meta-item { display: inline-flex; align-items: center; gap: var(--space-1); }
+.board-card__meta .meta-item--danger { color: var(--color-danger-text); }
+.board-card__quick .btn { width: 100%; }
 
 /* Vista Equipo ------------------------------------------------------------ */
 .team-section { display: grid; gap: var(--space-4); }
@@ -255,6 +298,11 @@
   .toolbar .segmented__item { flex: 1; }
   .bug-card { padding: var(--space-3); gap: var(--space-2); }
   .bug-card__actions { flex-direction: column; margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) 0 0; }
+  .bugs-section__actions { width: 100%; }
+  .bugs-section__actions .btn--primary { flex: 1; }
+  /* Tablero en móvil: una columna casi a lo ancho, se desliza de lado */
+  .board { grid-template-columns: repeat(4, 85%); gap: var(--space-2); }
+  .board-col__list { max-height: 60vh; }
 }
 
 /* Equipo en pantallas muy angostas: estados en 2×2 */

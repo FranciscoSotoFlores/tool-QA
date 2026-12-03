@@ -1,5 +1,5 @@
 /** Selectores puros: derivan datos del estado sin modificarlo. */
-import { bugStatus, computeStats, getSprintStatus, isInInbox, sortBugs } from '../domain/models.js';
+import { bugStatus, computeStats, getSprintStatus, isInInbox, sortBugs, STATUSES } from '../domain/models.js';
 
 const normalize = (text) => String(text).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').trim();
 
@@ -29,16 +29,26 @@ export function getScopeBugs(state) {
   return sprint ? getBugsBySprint(state, sprint.id) : state.bugs;
 }
 
-/** Bugs de la lista, ya filtrados y ordenados por severidad (se reordena si se edita la severidad). */
-export function getVisibleBugs(state) {
+/**
+ * Bugs visibles, ya filtrados y ordenados (estado → severidad → recientes).
+ * `ignoreStatus`: el tablero no usa el filtro de estado (sus columnas ya son los estados).
+ */
+export function getVisibleBugs(state, { ignoreStatus = false } = {}) {
   const query = normalize(state.query);
   return sortBugs(getScopeBugs(state).filter((bug) => {
     if (state.filter === 'mine' && !isInInbox(bug, state.me)) return false;
-    if (!matchesStatus(bug, state.statusFilter)) return false;
+    if (!ignoreStatus && !matchesStatus(bug, state.statusFilter)) return false;
     if (!matchesAssignee(bug, state.assigneeFilter)) return false;
     if (state.categoryFilter && bug.category !== state.categoryFilter) return false;
     return !query || normalize(`${bug.title} ${bug.description} ${bug.assignee ?? ''}`).includes(query);
   }));
+}
+
+/** Columnas del tablero: los bugs visibles agrupados por estado, en orden del flujo. */
+export function getBoardColumns(state) {
+  const groups = Object.fromEntries(STATUSES.map((st) => [st.value, []]));
+  for (const bug of getVisibleBugs(state, { ignoreStatus: true })) groups[bugStatus(bug)].push(bug);
+  return STATUSES.map((status) => ({ status, bugs: groups[status.value] }));
 }
 
 function matchesStatus(bug, filter) {
@@ -59,8 +69,10 @@ function matchesAssignee(bug, filter) {
 }
 
 /** ¿Hay algún filtro aplicado a la lista? */
-export const hasActiveFilters = (state) =>
-  state.filter !== 'all' || state.statusFilter !== DEFAULT_STATUS_FILTER || Boolean(state.query.trim()) || Boolean(state.assigneeFilter) || Boolean(state.categoryFilter);
+export const hasActiveFilters = (state, { ignoreStatus = false } = {}) =>
+  state.filter !== 'all'
+  || (!ignoreStatus && state.statusFilter !== DEFAULT_STATUS_FILTER)
+  || Boolean(state.query.trim()) || Boolean(state.assigneeFilter) || Boolean(state.categoryFilter);
 
 /**
  * Desarrolladores para el filtro: los del catálogo + los que aparezcan en bugs

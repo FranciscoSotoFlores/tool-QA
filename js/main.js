@@ -9,7 +9,9 @@
  *   ui/       → componentes reutilizables (modal, formularios, toast…)
  *   charts/   → gráficos SVG
  */
+import { APP_CONFIG } from './config.js';
 import { store } from './core/store.js';
+import { startAutoRefresh } from './core/autoRefresh.js';
 import * as actions from './core/actions.js';
 import { getBugById, getSelectedSprint, getSprintById, getBugsBySprint, isQa } from './core/selectors.js';
 import { debounce, h, icon, qs } from './utils/dom.js';
@@ -30,6 +32,7 @@ import { openBugDetail } from './ui/bugDetail.js';
 import { runTransition } from './ui/transitionDialog.js';
 import { openSettings } from './ui/settingsForm.js';
 import { injectIconSprite } from './ui/icons.js';
+import { initShortcuts } from './ui/shortcuts.js';
 
 // Primero los iconos: el HTML estático y las vistas los referencian con <use href="#i-…">
 injectIconSprite();
@@ -91,7 +94,7 @@ const renderers = {
   team: memo(renderTeam, (s) => [s.status, s.sprints, s.bugs, s.selected, s.me, s.catalog, s.teamSprint]),
   stats: memo(renderStats, (s) => [s.status, s.sprints, s.bugs, s.selected]),
   bugs: memo(renderBugList, (s) => [
-    s.status, s.bugs, s.catalog, s.me, s.selected, s.filter, s.statusFilter, s.query, s.assigneeFilter, s.categoryFilter, s.pendingIds, s.page,
+    s.status, s.bugs, s.catalog, s.me, s.selected, s.filter, s.statusFilter, s.query, s.assigneeFilter, s.categoryFilter, s.pendingIds, s.page, s.layout,
   ]),
 };
 
@@ -227,6 +230,36 @@ qs('#filter-status').addEventListener('change', (e) => actions.setStatusFilter(e
 qs('#filter-assignee').addEventListener('change', (e) => actions.setAssigneeFilter(e.target.value));
 qs('#filter-category').addEventListener('change', (e) => actions.setCategoryFilter(e.target.value));
 qs('#team-sprint').addEventListener('change', (e) => actions.setTeamSprint(e.target.value));
+qs('#layout-toggle').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-layout]');
+  if (button) actions.setLayout(button.dataset.layout);
+});
+// Esc en la búsqueda: primero la limpia; si ya está vacía, sale del campo
+search.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (search.value) {
+    search.value = '';
+    actions.setQuery('');
+  } else {
+    search.blur();
+  }
+});
+
+/* Atajos de teclado: N = nuevo bug, / = buscar (Esc lo manejan los modales y el menú) */
+
+initShortcuts({
+  n: () => {
+    const state = store.get();
+    if (state.status !== 'ready' || !isQa(state)) return;
+    if (!getSelectedSprint(state)) return toast('Abre un sprint para reportar un bug.');
+    ACTIONS['new-bug']();
+  },
+  '/': () => {
+    if (qs('#bugs-section').hidden) return;
+    search.focus();
+    search.select();
+  },
+});
 qs('#clear-filters').addEventListener('click', () => {
   actions.clearFilters();
   search.focus();
@@ -262,7 +295,16 @@ new ResizeObserver(([entry]) => {
 initTheme(qs('#btn-theme'));
 initDrawer({ sidebar: qs('#sidebar'), toggle: qs('#btn-menu'), backdrop: qs('#sidebar-backdrop') });
 store.set({ selected: viewFromHash() });
+actions.restoreLayout();
 actions.loadData().then(() => {
   // Primera visita sin conexión: abre directamente la configuración
   if (store.get().status === 'unconfigured') openSettings();
+});
+
+// Trae los cambios de los demás cada minuto. Con un modal abierto (formulario,
+// detalle, confirmación) espera a que se cierre para no cambiar nada bajo el usuario.
+startAutoRefresh({
+  intervalMs: APP_CONFIG.autoRefreshMs,
+  refresh: actions.refreshData,
+  canRun: () => !document.querySelector('dialog[open]'),
 });

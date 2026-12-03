@@ -5,6 +5,7 @@
 import { store } from './store.js';
 import { DEFAULT_STATUS_FILTER, getSprintById, isFixedView } from './selectors.js';
 import { getRepository, NotConfiguredError } from '../services/repository.js';
+import { getPreference, setPreference } from '../services/preferences.js';
 import { normalizeCatalog, normalizeUser, sortBugs, sortSprints, TRANSITIONS } from '../domain/models.js';
 import { toast } from '../ui/toast.js';
 
@@ -46,6 +47,15 @@ export const setAssigneeFilter = (assigneeFilter) => store.set({ assigneeFilter,
 export const setCategoryFilter = (categoryFilter) => store.set({ categoryFilter, page: 1 });
 export const setPage = (page) => store.set({ page });
 export const setTeamSprint = (teamSprint) => store.set({ teamSprint });
+
+/* Vista de la sección de bugs: lista o tablero (se recuerda en este navegador) */
+const LAYOUTS = ['list', 'board'];
+export const restoreLayout = () => store.set({ layout: getPreference('layout', LAYOUTS, 'list') });
+export function setLayout(layout) {
+  if (!LAYOUTS.includes(layout)) return;
+  setPreference('layout', layout);
+  store.set({ layout, page: 1 });
+}
 export const clearFilters = () => store.set(CLEAR_FILTERS);
 
 /* Carga ----------------------------------------------------------------- */
@@ -64,18 +74,55 @@ export async function loadData() {
 
   store.set({ status: 'loading', error: null });
   try {
-    const { me, sprints, bugs, catalog } = await repository.loadAll();
-    store.set((s) => ({
-      status: 'ready',
-      me: normalizeUser(me),
-      catalog: normalizeCatalog(catalog),
-      sprints: sortSprints(sprints),
-      bugs: sortBugs(bugs),
-      selected: isFixedView(s.selected) || sprints.some((sp) => sp.id === s.selected) ? s.selected : 'overview',
-      teamSprint: s.teamSprint === '' || sprints.some((sp) => sp.id === s.teamSprint) ? s.teamSprint : null,
-    }));
+    const data = await repository.loadAll();
+    store.set((s) => ({ status: 'ready', ...dataPatch(s, data) }));
   } catch (err) {
     store.set({ status: 'error', error: err.message, me: null });
+  }
+}
+
+/** Estado derivado de una respuesta de `bootstrap` (corrige vistas que ya no existen). */
+function dataPatch(s, { me, sprints, bugs, catalog }) {
+  return {
+    me: normalizeUser(me),
+    catalog: normalizeCatalog(catalog),
+    sprints: sortSprints(sprints),
+    bugs: sortBugs(bugs),
+    selected: isFixedView(s.selected) || sprints.some((sp) => sp.id === s.selected) ? s.selected : 'overview',
+    teamSprint: s.teamSprint === '' || sprints.some((sp) => sp.id === s.teamSprint) ? s.teamSprint : null,
+  };
+}
+
+const sameJson = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+let refreshing = false;
+
+/**
+ * Actualización silenciosa (sin pantalla de carga) con los cambios de los demás.
+ * - Conserva las referencias de lo que no cambió: así solo se repinta lo necesario.
+ * - Si mientras tanto hubo un cambio local (o hay una operación en curso), descarta
+ *   la respuesta para no pisarlo con datos más viejos.
+ * - Los errores se ignoran: se reintentará en la próxima vuelta.
+ * @returns {Promise<boolean>} true si trajo cambios
+ */
+export async function refreshData() {
+  const before = store.get();
+  if (refreshing || before.status !== 'ready' || before.pendingIds.size) return false;
+  refreshing = true;
+  try {
+    const data = await repo().loadAll();
+    const now = store.get();
+    if (now.status !== 'ready' || now.bugs !== before.bugs || now.sprints !== before.sprints || now.pendingIds.size) return false;
+
+    const fresh = dataPatch(now, data);
+    const patch = Object.fromEntries(Object.entries(fresh).filter(([key, value]) => !sameJson(value, now[key])));
+    if (!Object.keys(patch).length) return false;
+    store.set(patch);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    refreshing = false;
   }
 }
 
