@@ -169,6 +169,7 @@ const ACTIONS = {
       onConfirm: () => actions.removeBug(bug.id),
     });
   }),
+  'show-all-statuses': () => actions.setStatusFilter(''),
   transition: (id, { transition }) => {
     const state = store.get();
     const bug = getBugById(state, id);

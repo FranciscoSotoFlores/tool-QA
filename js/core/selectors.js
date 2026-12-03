@@ -7,6 +7,8 @@ const normalize = (text) => String(text).toLowerCase().normalize('NFD').replace(
 export const UNASSIGNED = '__unassigned__';
 /** Valor del filtro de estado para "todos menos resueltos". */
 export const OPEN_STATUSES = 'open';
+/** Estado con el que se abre la lista de cada sprint. */
+export const DEFAULT_STATUS_FILTER = 'pending';
 
 export const getSprintById = (state, id) => state.sprints.find((s) => s.id === id) ?? null;
 export const getBugById = (state, id) => state.bugs.find((b) => b.id === id) ?? null;
@@ -53,7 +55,7 @@ function matchesAssignee(bug, filter) {
 
 /** ¿Hay algún filtro aplicado a la lista? */
 export const hasActiveFilters = (state) =>
-  state.filter !== 'all' || Boolean(state.statusFilter) || Boolean(state.query.trim()) || Boolean(state.assigneeFilter) || Boolean(state.categoryFilter);
+  state.filter !== 'all' || state.statusFilter !== DEFAULT_STATUS_FILTER || Boolean(state.query.trim()) || Boolean(state.assigneeFilter) || Boolean(state.categoryFilter);
 
 /**
  * Desarrolladores para el filtro: los del catálogo + los que aparezcan en bugs

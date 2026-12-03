@@ -26,7 +26,7 @@ export const store = createStore({
   catalog: { developers: [], qa: [], categories: [] }, // del backend
   selected: 'overview', // 'overview' | sprintId
   filter: 'all',        // all | mine (Mi bandeja)
-  statusFilter: '',     // '' = todos | 'open' | pending | in_progress | in_review | resolved
+  statusFilter: 'pending', // por defecto | '' = todos | 'open' | in_progress | in_review | resolved
   query: '',
   assigneeFilter: '',   // '' = todos | UNASSIGNED | nombre del dev
   categoryFilter: '',   // '' = todas | valor de categoría

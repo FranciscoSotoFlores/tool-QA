@@ -67,10 +67,10 @@ export const TRANSITIONS = Object.freeze({
   },
 });
 
-/** Un dev solo actúa sobre bugs sin asignar o asignados a él. */
+/** Un dev solo actúa (Iniciar, Enviar a QA) sobre bugs asignados a él; sin asignar, no. */
 export function canActOn(bug, me) {
   if (!me) return false;
-  return me.role === 'qa' || !bug.assignee || bug.assignee === me.name;
+  return me.role === 'qa' || (Boolean(bug.assignee) && bug.assignee === me.name);
 }
 
 /** Transiciones disponibles para el usuario actual sobre un bug. */

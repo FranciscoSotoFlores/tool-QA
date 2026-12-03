@@ -369,7 +369,10 @@ const ROUTES = {
       if (rule.from.indexOf(bug.status) === -1) {
         throw new AppError_('CONFLICT', 'El bug ya está "' + STATUSES[bug.status] + '". Recarga para ver su estado actual.');
       }
-      if (user.role === 'dev' && bug.assignee && bug.assignee !== user.name) {
+      if (user.role === 'dev' && !bug.assignee) {
+        throw new AppError_('FORBIDDEN', 'Este bug aún no está asignado. QA debe asignarlo antes de trabajarlo.');
+      }
+      if (user.role === 'dev' && bug.assignee !== user.name) {
         throw new AppError_('FORBIDDEN', 'Este bug está asignado a ' + bug.assignee + '.');
       }
 
@@ -381,7 +384,6 @@ const ROUTES = {
         updatedAt: now,
       });
       if (rule.reopen) updated.reopenCount = (bug.reopenCount || 0) + 1;
-      if (user.role === 'dev' && !bug.assignee) updated.assignee = user.name; // el dev lo toma
 
       bugs.update(updated);
       const entry = logHistory_(updated, user, p.action, { from: bug.status, to: rule.to, comment: comment });

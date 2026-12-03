@@ -3,7 +3,7 @@
  * Las vistas solo llaman a estas funciones; nunca hablan con el repositorio.
  */
 import { store } from './store.js';
-import { getSprintById } from './selectors.js';
+import { DEFAULT_STATUS_FILTER, getSprintById } from './selectors.js';
 import { getRepository, NotConfiguredError } from '../services/repository.js';
 import { normalizeCatalog, normalizeUser, sortBugs, sortSprints, TRANSITIONS } from '../domain/models.js';
 import { toast } from '../ui/toast.js';
@@ -33,10 +33,13 @@ export function selectView(view) {
   store.set({ selected: valid ? view : 'overview', ...CLEAR_FILTERS });
 }
 
-const CLEAR_FILTERS = Object.freeze({ query: '', filter: 'all', statusFilter: '', assigneeFilter: '', categoryFilter: '', page: 1 });
+const CLEAR_FILTERS = Object.freeze({ query: '', filter: 'all', statusFilter: DEFAULT_STATUS_FILTER, assigneeFilter: '', categoryFilter: '', page: 1 });
 
 // Cambiar un filtro o la búsqueda vuelve a la primera página
-export const setFilter = (filter) => store.set({ filter, page: 1 });
+// Mi bandeja muestra todo lo que espera tu acción (pendientes, en progreso o por verificar),
+// así que quita el filtro de estado; al volver a "Todos" se recupera el de por defecto.
+export const setFilter = (filter) =>
+  store.set({ filter, statusFilter: filter === 'mine' ? '' : DEFAULT_STATUS_FILTER, page: 1 });
 export const setStatusFilter = (statusFilter) => store.set({ statusFilter, page: 1 });
 export const setQuery = (query) => store.set({ query, page: 1 });
 export const setAssigneeFilter = (assigneeFilter) => store.set({ assigneeFilter, page: 1 });

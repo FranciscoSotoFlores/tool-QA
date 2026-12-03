@@ -17,7 +17,7 @@ Se publica en **GitHub Pages** y guarda los datos en **Google Sheets** (las imá
   | Rol | Puede |
   |---|---|
   | **QA** (Juan Pablo) | Crear, editar y eliminar sprints y bugs. Asignar. Aprobar, rechazar o reabrir bugs. Comentar. |
-  | **Dev** (Victor, Daniel, Henry, Francisco) | Iniciar sus bugs (o tomar uno sin asignar), enviarlos a verificación con una observación y comentar. |
+  | **Dev** (Victor, Daniel, Henry, Francisco) | Iniciar los bugs que tiene asignados, enviarlos a verificación con una observación y comentar. Un bug sin asignar no se puede iniciar: QA debe asignarlo primero. |
 
 - **Flujo de estados**: `Pendiente → En progreso → Por verificar → Resuelto`.
   - El dev pulsa **Iniciar** y después **Enviar a QA** con una observación opcional (qué corrigió y dónde probarlo).

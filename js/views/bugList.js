@@ -3,7 +3,7 @@ import { h, icon, qs, qsa } from '../utils/dom.js';
 import { formatDateTime, formatTimestampDate } from '../utils/format.js';
 import { toPlainText } from '../utils/richText.js';
 import {
-  getAssigneeOptions, getInboxBugs, getScopeBugs, getSelectedSprint, getVisibleBugs, hasActiveFilters, OPEN_STATUSES, UNASSIGNED,
+  DEFAULT_STATUS_FILTER, getAssigneeOptions, getInboxBugs, getScopeBugs, getSelectedSprint, getVisibleBugs, hasActiveFilters, OPEN_STATUSES, UNASSIGNED,
 } from '../core/selectors.js';
 import { categoryBadge, severityBadge, statusBadge } from '../ui/badges.js';
 import { pagination } from '../ui/pagination.js';
@@ -70,6 +70,14 @@ function emptyList(state) {
     );
   }
   const hasAny = getScopeBugs(state).length > 0;
+  if (hasAny && state.filter === 'all' && !hasActiveFilters(state)) {
+    return h('li', { class: 'card empty-state' },
+      h('div', { class: 'empty-state__icon' }, icon('check')),
+      h('h3', { class: 'empty-state__title' }, 'No hay bugs pendientes'),
+      h('p', {}, 'Todos los bugs de este sprint están en progreso, por verificar o resueltos.'),
+      h('button', { class: 'btn btn--secondary', type: 'button', 'data-action': 'show-all-statuses' }, 'Ver todos los estados'),
+    );
+  }
   return h('li', { class: 'card empty-state' },
     h('div', { class: 'empty-state__icon' }, icon(hasAny ? 'search' : 'bug')),
     h('h3', { class: 'empty-state__title' }, hasAny ? 'Sin resultados' : 'Sin bugs en este sprint'),
@@ -85,7 +93,7 @@ const hasOtherFilters = (state) =>
  * Rellena un <select> de filtro solo si cambian sus opciones (no se pierde el
  * foco ni se cierra el desplegable en cada render) y sincroniza su valor.
  */
-function syncFilterSelect(select, options, value) {
+function syncFilterSelect(select, options, value, defaultValue = '') {
   const key = JSON.stringify(options);
   if (select.dataset.optionsKey !== key) {
     select.replaceChildren(...options.map((o) => h('option', { value: o.value }, o.label)));
@@ -93,7 +101,7 @@ function syncFilterSelect(select, options, value) {
   }
   // Si el valor ya no existe entre las opciones, vuelve a "todos"
   select.value = options.some((o) => o.value === value) ? value : '';
-  select.classList.toggle('is-active', Boolean(select.value));
+  select.classList.toggle('is-active', select.value !== defaultValue);
 }
 
 function renderFilters(state) {
@@ -101,7 +109,7 @@ function renderFilters(state) {
     { value: '', label: 'Todos los estados' },
     { value: OPEN_STATUSES, label: 'Abiertos (sin resolver)' },
     ...STATUSES.map((st) => ({ value: st.value, label: st.label })),
-  ], state.statusFilter);
+  ], state.statusFilter, DEFAULT_STATUS_FILTER);
 
   syncFilterSelect(qs('#filter-assignee'), [
     { value: '', label: 'Todos los desarrolladores' },
