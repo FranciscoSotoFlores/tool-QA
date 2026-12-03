@@ -131,6 +131,11 @@
 .filter-select:has(.is-active) > .icon { color: var(--color-primary-text); }
 
 .bug-list { display: grid; gap: var(--space-2); }
+.list-pagination {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--space-3); margin-top: var(--space-4);
+}
+.list-pagination[hidden] { display: none; }
 .bug-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

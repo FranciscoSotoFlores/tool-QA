@@ -88,7 +88,7 @@ const renderers = {
   header: memo(renderHeader, (s) => [s.status, s.sprints, s.bugs, s.selected, s.error, s.me]),
   stats: memo(renderStats, (s) => [s.status, s.sprints, s.bugs, s.selected]),
   bugs: memo(renderBugList, (s) => [
-    s.status, s.bugs, s.catalog, s.me, s.selected, s.filter, s.statusFilter, s.query, s.assigneeFilter, s.categoryFilter, s.pendingIds,
+    s.status, s.bugs, s.catalog, s.me, s.selected, s.filter, s.statusFilter, s.query, s.assigneeFilter, s.categoryFilter, s.pendingIds, s.page,
   ]),
 };
 
@@ -225,6 +225,19 @@ qs('#filter-category').addEventListener('change', (e) => actions.setCategoryFilt
 qs('#clear-filters').addEventListener('click', () => {
   actions.clearFilters();
   search.focus();
+});
+qs('#bug-pagination').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-page]');
+  if (!button || button.disabled) return;
+  const page = Number(button.dataset.page);
+  actions.setPage(page);
+  // Lleva la vista al inicio de la lista y mantiene el foco en la paginación
+  const title = qs('#bugs-title');
+  if (title.getBoundingClientRect().top < 0) {
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    title.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
+  }
+  qs(`#bug-pagination [data-page="${page}"][aria-current="page"]`)?.focus({ preventScroll: true });
 });
 
 /* Gráficos responsivos: se redibujan si cambia el ancho -------------------- */

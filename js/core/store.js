@@ -30,5 +30,6 @@ export const store = createStore({
   query: '',
   assigneeFilter: '',   // '' = todos | UNASSIGNED | nombre del dev
   categoryFilter: '',   // '' = todas | valor de categoría
+  page: 1,              // página de la lista de bugs (10 por página)
   pendingIds: new Set(), // bugs con una operación en curso
 });

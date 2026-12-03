@@ -33,13 +33,15 @@ export function selectView(view) {
   store.set({ selected: valid ? view : 'overview', ...CLEAR_FILTERS });
 }
 
-const CLEAR_FILTERS = Object.freeze({ query: '', filter: 'all', statusFilter: '', assigneeFilter: '', categoryFilter: '' });
+const CLEAR_FILTERS = Object.freeze({ query: '', filter: 'all', statusFilter: '', assigneeFilter: '', categoryFilter: '', page: 1 });
 
-export const setFilter = (filter) => store.set({ filter });
-export const setStatusFilter = (statusFilter) => store.set({ statusFilter });
-export const setQuery = (query) => store.set({ query });
-export const setAssigneeFilter = (assigneeFilter) => store.set({ assigneeFilter });
-export const setCategoryFilter = (categoryFilter) => store.set({ categoryFilter });
+// Cambiar un filtro o la búsqueda vuelve a la primera página
+export const setFilter = (filter) => store.set({ filter, page: 1 });
+export const setStatusFilter = (statusFilter) => store.set({ statusFilter, page: 1 });
+export const setQuery = (query) => store.set({ query, page: 1 });
+export const setAssigneeFilter = (assigneeFilter) => store.set({ assigneeFilter, page: 1 });
+export const setCategoryFilter = (categoryFilter) => store.set({ categoryFilter, page: 1 });
+export const setPage = (page) => store.set({ page });
 export const clearFilters = () => store.set(CLEAR_FILTERS);
 
 /* Carga ----------------------------------------------------------------- */

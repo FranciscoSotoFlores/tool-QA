@@ -6,9 +6,11 @@ import {
   getAssigneeOptions, getInboxBugs, getScopeBugs, getSelectedSprint, getVisibleBugs, hasActiveFilters, OPEN_STATUSES, UNASSIGNED,
 } from '../core/selectors.js';
 import { categoryBadge, severityBadge, statusBadge } from '../ui/badges.js';
+import { pagination } from '../ui/pagination.js';
 import { bugStatus, getAvailableTransitions, getCategoryLabel, isInInbox, STATUSES } from '../domain/models.js';
 
 const EXCERPT_LENGTH = 180;
+export const PAGE_SIZE = 10;
 
 /** Acción principal visible en la tarjeta para el usuario actual (si la hay). */
 function quickAction(bug, me, busy) {
@@ -141,7 +143,21 @@ export function renderBugList(state) {
   const total = getScopeBugs(state).length;
   qs('#bugs-title').textContent = bugs.length === total ? `Bugs (${total})` : `Bugs (${bugs.length} de ${total})`;
 
+  // Si la página quedó fuera de rango (p. ej. tras resolver o borrar bugs), se muestra la última
+  const pageCount = Math.max(1, Math.ceil(bugs.length / PAGE_SIZE));
+  const page = Math.min(Math.max(1, state.page), pageCount);
+  const start = (page - 1) * PAGE_SIZE;
+  const pageBugs = bugs.slice(start, start + PAGE_SIZE);
+
   qs('#bug-list').replaceChildren(...(bugs.length
-    ? bugs.map((bug) => bugCard(bug, state))
+    ? pageBugs.map((bug) => bugCard(bug, state))
     : [emptyList(state)]));
+
+  const footer = qs('#bug-pagination');
+  footer.hidden = pageCount < 2;
+  footer.replaceChildren(...(pageCount < 2 ? [] : [
+    h('p', { class: 'pagination__summary' },
+      `Mostrando ${start + 1}–${start + pageBugs.length} de ${bugs.length}`),
+    pagination({ page, pageCount, label: 'Páginas de bugs' }),
+  ]));
 }
