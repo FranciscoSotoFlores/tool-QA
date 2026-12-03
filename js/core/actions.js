@@ -72,7 +72,7 @@ export async function loadData() {
       sprints: sortSprints(sprints),
       bugs: sortBugs(bugs),
       selected: isFixedView(s.selected) || sprints.some((sp) => sp.id === s.selected) ? s.selected : 'overview',
-      teamSprint: sprints.some((sp) => sp.id === s.teamSprint) ? s.teamSprint : '',
+      teamSprint: s.teamSprint === '' || sprints.some((sp) => sp.id === s.teamSprint) ? s.teamSprint : null,
     }));
   } catch (err) {
     store.set({ status: 'error', error: err.message, me: null });
@@ -101,7 +101,7 @@ export async function removeSprint(id) {
     sprints: s.sprints.filter((sp) => sp.id !== id),
     bugs: s.bugs.filter((b) => b.sprintId !== id),
     selected: s.selected === id ? 'overview' : s.selected,
-    teamSprint: s.teamSprint === id ? '' : s.teamSprint,
+    teamSprint: s.teamSprint === id ? null : s.teamSprint,
   }));
   toast('Sprint eliminado', { type: 'success' });
 }

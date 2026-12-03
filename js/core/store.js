@@ -31,6 +31,6 @@ export const store = createStore({
   assigneeFilter: '',   // '' = todos | UNASSIGNED | nombre del dev
   categoryFilter: '',   // '' = todas | valor de categoría
   page: 1,              // página de la lista de bugs (10 por página)
-  teamSprint: '',       // vista Equipo: '' = todos los sprints | sprintId
+  teamSprint: null,     // vista Equipo: null = por defecto (sprint activo) | '' = todos los sprints | sprintId
   pendingIds: new Set(), // bugs con una operación en curso
 });

@@ -2,7 +2,7 @@
 import { h, icon, qs } from '../utils/dom.js';
 import { formatPercent, pluralize } from '../utils/format.js';
 import { STATUSES } from '../domain/models.js';
-import { getTeamStats, TEAM_VIEW } from '../core/selectors.js';
+import { getActiveSprint, getTeamSprintId, getTeamStats, TEAM_VIEW } from '../core/selectors.js';
 import { bindTooltip, tooltipContent } from '../charts/tooltip.js';
 import { dataTable } from '../charts/legend.js';
 
@@ -53,14 +53,19 @@ function devCard(row, me) {
 
 function syncSprintSelect(state) {
   const select = qs('#team-sprint');
-  const options = [{ value: '', label: 'Todos los sprints' }, ...state.sprints.map((s) => ({ value: s.id, label: s.name }))];
+  const activeId = getActiveSprint(state)?.id;
+  const options = [
+    { value: '', label: 'Todos los sprints' },
+    ...state.sprints.map((s) => ({ value: s.id, label: s.id === activeId ? `${s.name} (activo)` : s.name })),
+  ];
   const key = JSON.stringify(options);
   if (select.dataset.optionsKey !== key) {
     select.replaceChildren(...options.map((o) => h('option', { value: o.value }, o.label)));
     select.dataset.optionsKey = key;
   }
-  select.value = state.teamSprint;
-  select.classList.toggle('is-active', Boolean(state.teamSprint));
+  select.value = getTeamSprintId(state);
+  // Resaltado solo si se aparta del valor por defecto
+  select.classList.toggle('is-active', state.teamSprint != null && state.teamSprint !== (activeId ?? ''));
 }
 
 export function renderTeam(state) {
@@ -90,7 +95,8 @@ export function renderTeam(state) {
 /** Cabecera de la vista Equipo. */
 export function teamHeader(state) {
   const team = getTeamStats(state);
-  const sprint = state.sprints.find((s) => s.id === state.teamSprint);
+  const sprintId = getTeamSprintId(state);
+  const sprint = state.sprints.find((s) => s.id === sprintId);
   return h('div', { class: 'view-header__text' },
     h('h1', { class: 'view-header__title' }, 'Equipo'),
     h('div', { class: 'view-header__meta' },

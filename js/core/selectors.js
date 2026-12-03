@@ -1,5 +1,5 @@
 /** Selectores puros: derivan datos del estado sin modificarlo. */
-import { bugStatus, computeStats, isInInbox, sortBugs } from '../domain/models.js';
+import { bugStatus, computeStats, getSprintStatus, isInInbox, sortBugs } from '../domain/models.js';
 
 const normalize = (text) => String(text).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').trim();
 
@@ -81,13 +81,26 @@ export function getStatsBySprint(state) {
   return state.sprints.map((sprint) => ({ sprint, stats: computeStats(getBugsBySprint(state, sprint.id)) }));
 }
 
+/** Sprint activo hoy (el más reciente si hay varios), o null. */
+export const getActiveSprint = (state) => state.sprints.find((s) => getSprintStatus(s) === 'active') ?? null;
+
+/**
+ * Sprint de la vista Equipo: el elegido en el selector o, por defecto, el activo.
+ * '' = todos los sprints (también si no hay ninguno activo).
+ */
+export function getTeamSprintId(state) {
+  if (state.teamSprint != null) return state.teamSprint;
+  return getActiveSprint(state)?.id ?? '';
+}
+
 /**
  * Vista Equipo: bugs asignados a cada desarrollador, por estado.
  * Incluye a los devs activos (aunque no tengan bugs) y a quien tenga bugs
  * asignados aunque ya no esté activo. Orden: más bugs abiertos primero.
  */
 export function getTeamStats(state) {
-  const bugs = state.teamSprint ? getBugsBySprint(state, state.teamSprint) : state.bugs;
+  const sprintId = getTeamSprintId(state);
+  const bugs = sprintId ? getBugsBySprint(state, sprintId) : state.bugs;
   const active = state.catalog.developers;
   const names = [...active];
   for (const bug of bugs) {
