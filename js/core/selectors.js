@@ -13,8 +13,13 @@ export const DEFAULT_STATUS_FILTER = 'pending';
 export const getSprintById = (state, id) => state.sprints.find((s) => s.id === id) ?? null;
 export const getBugById = (state, id) => state.bugs.find((b) => b.id === id) ?? null;
 
+/** Vistas fijas (no son sprints). */
+export const OVERVIEW_VIEW = 'overview';
+export const TEAM_VIEW = 'team';
+export const isFixedView = (view) => view === OVERVIEW_VIEW || view === TEAM_VIEW;
+
 export const getSelectedSprint = (state) =>
-  state.selected === 'overview' ? null : getSprintById(state, state.selected);
+  isFixedView(state.selected) ? null : getSprintById(state, state.selected);
 
 export const getBugsBySprint = (state, sprintId) => state.bugs.filter((b) => b.sprintId === sprintId);
 
@@ -74,4 +79,23 @@ export const getScopeStats = (state) => computeStats(getScopeBugs(state));
 /** Totales por sprint (para la vista general). */
 export function getStatsBySprint(state) {
   return state.sprints.map((sprint) => ({ sprint, stats: computeStats(getBugsBySprint(state, sprint.id)) }));
+}
+
+/**
+ * Vista Equipo: bugs asignados a cada desarrollador, por estado.
+ * Incluye a los devs activos (aunque no tengan bugs) y a quien tenga bugs
+ * asignados aunque ya no esté activo. Orden: más bugs abiertos primero.
+ */
+export function getTeamStats(state) {
+  const bugs = state.teamSprint ? getBugsBySprint(state, state.teamSprint) : state.bugs;
+  const active = state.catalog.developers;
+  const names = [...active];
+  for (const bug of bugs) {
+    if (bug.assignee && !names.includes(bug.assignee)) names.push(bug.assignee);
+  }
+  const rows = names
+    .map((name) => ({ name, active: active.includes(name), stats: computeStats(bugs.filter((b) => b.assignee === name)) }))
+    .sort((a, b) => b.stats.open - a.stats.open || b.stats.total - a.stats.total || a.name.localeCompare(b.name, 'es'));
+  const unassigned = bugs.filter((b) => !b.assignee).length;
+  return { rows, unassigned, assigned: bugs.length - unassigned };
 }

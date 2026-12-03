@@ -2,7 +2,7 @@
 import { h, qs } from '../utils/dom.js';
 import { formatPercent } from '../utils/format.js';
 import { SEVERITIES, STATUSES } from '../domain/models.js';
-import { getScopeStats, getSelectedSprint, getStatsBySprint } from '../core/selectors.js';
+import { getScopeStats, getSelectedSprint, getStatsBySprint, TEAM_VIEW } from '../core/selectors.js';
 import { donutChart } from '../charts/donut.js';
 import { barListChart, stackedBarChart } from '../charts/bars.js';
 import { dataTable, legend } from '../charts/legend.js';
@@ -93,7 +93,7 @@ function sprintsCard(state) {
 
 export function renderStats(state) {
   const root = qs('#charts');
-  if (state.status !== 'ready' || !state.sprints.length) {
+  if (state.status !== 'ready' || !state.sprints.length || state.selected === TEAM_VIEW) {
     root.hidden = true;
     root.replaceChildren();
     return;

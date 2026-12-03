@@ -3,7 +3,7 @@
  * Las vistas solo llaman a estas funciones; nunca hablan con el repositorio.
  */
 import { store } from './store.js';
-import { DEFAULT_STATUS_FILTER, getSprintById } from './selectors.js';
+import { DEFAULT_STATUS_FILTER, getSprintById, isFixedView } from './selectors.js';
 import { getRepository, NotConfiguredError } from '../services/repository.js';
 import { normalizeCatalog, normalizeUser, sortBugs, sortSprints, TRANSITIONS } from '../domain/models.js';
 import { toast } from '../ui/toast.js';
@@ -29,7 +29,7 @@ export function selectView(view) {
   const state = store.get();
   // Mientras se cargan los datos no se puede validar el sprint: se acepta y
   // loadData() lo corrige a 'overview' si al final no existe.
-  const valid = view === 'overview' || state.status !== 'ready' || getSprintById(state, view);
+  const valid = isFixedView(view) || state.status !== 'ready' || getSprintById(state, view);
   store.set({ selected: valid ? view : 'overview', ...CLEAR_FILTERS });
 }
 
@@ -45,6 +45,7 @@ export const setQuery = (query) => store.set({ query, page: 1 });
 export const setAssigneeFilter = (assigneeFilter) => store.set({ assigneeFilter, page: 1 });
 export const setCategoryFilter = (categoryFilter) => store.set({ categoryFilter, page: 1 });
 export const setPage = (page) => store.set({ page });
+export const setTeamSprint = (teamSprint) => store.set({ teamSprint });
 export const clearFilters = () => store.set(CLEAR_FILTERS);
 
 /* Carga ----------------------------------------------------------------- */
@@ -70,7 +71,8 @@ export async function loadData() {
       catalog: normalizeCatalog(catalog),
       sprints: sortSprints(sprints),
       bugs: sortBugs(bugs),
-      selected: s.selected === 'overview' || sprints.some((sp) => sp.id === s.selected) ? s.selected : 'overview',
+      selected: isFixedView(s.selected) || sprints.some((sp) => sp.id === s.selected) ? s.selected : 'overview',
+      teamSprint: sprints.some((sp) => sp.id === s.teamSprint) ? s.teamSprint : '',
     }));
   } catch (err) {
     store.set({ status: 'error', error: err.message, me: null });
@@ -99,6 +101,7 @@ export async function removeSprint(id) {
     sprints: s.sprints.filter((sp) => sp.id !== id),
     bugs: s.bugs.filter((b) => b.sprintId !== id),
     selected: s.selected === id ? 'overview' : s.selected,
+    teamSprint: s.teamSprint === id ? '' : s.teamSprint,
   }));
   toast('Sprint eliminado', { type: 'success' });
 }

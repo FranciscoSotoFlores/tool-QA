@@ -8,9 +8,10 @@ export const sprintHref = (id) => `#sprint/${encodeURIComponent(id)}`;
 
 export function renderSidebar(state) {
   const list = qs('#sprint-list');
-  const overview = qs('.nav-item[data-view="overview"]');
-  if (state.selected === 'overview') overview.setAttribute('aria-current', 'page');
-  else overview.removeAttribute('aria-current');
+  for (const item of document.querySelectorAll('.nav-item[data-view]')) {
+    if (state.selected === item.dataset.view) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
 
   if (state.status === 'loading' && !state.sprints.length) {
     list.replaceChildren(...[1, 2, 3].map(() => h('li', { class: 'sprint-item' }, h('div', { class: 'skeleton', style: 'height:2.25rem' }))));

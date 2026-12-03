@@ -24,12 +24,13 @@ export const store = createStore({
   bugs: [],
   me: null,             // usuario autenticado { id, name, role: 'qa'|'dev', legacy }
   catalog: { developers: [], qa: [], categories: [] }, // del backend
-  selected: 'overview', // 'overview' | sprintId
+  selected: 'overview', // 'overview' | 'team' | sprintId
   filter: 'all',        // all | mine (Mi bandeja)
   statusFilter: 'pending', // por defecto | '' = todos | 'open' | in_progress | in_review | resolved
   query: '',
   assigneeFilter: '',   // '' = todos | UNASSIGNED | nombre del dev
   categoryFilter: '',   // '' = todas | valor de categoría
   page: 1,              // página de la lista de bugs (10 por página)
+  teamSprint: '',       // vista Equipo: '' = todos los sprints | sprintId
   pendingIds: new Set(), // bugs con una operación en curso
 });

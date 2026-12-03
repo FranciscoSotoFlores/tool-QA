@@ -19,6 +19,7 @@ import { renderSidebar, sprintHref } from './views/sidebar.js';
 import { renderHeader } from './views/header.js';
 import { renderStats } from './views/statsPanel.js';
 import { renderBugList } from './views/bugList.js';
+import { renderTeam } from './views/teamView.js';
 import { initTheme } from './ui/theme.js';
 import { initDrawer } from './ui/drawer.js';
 import { toast } from './ui/toast.js';
@@ -56,10 +57,11 @@ function openPendingBugLink(state) {
 }
 
 function viewFromHash() {
+  if (location.hash === '#team') return 'team';
   const match = location.hash.match(/^#sprint\/(.+)$/);
   return match ? decodeURIComponent(match[1]) : 'overview';
 }
-const hashForView = (view) => (view === 'overview' ? '#overview' : sprintHref(view));
+const hashForView = (view) => (view === 'overview' || view === 'team' ? `#${view}` : sprintHref(view));
 
 window.addEventListener('hashchange', () => {
   pendingBugLink = bugFromHash();
@@ -85,7 +87,8 @@ function memo(render, deps) {
 
 const renderers = {
   sidebar: memo(renderSidebar, (s) => [s.status, s.sprints, s.bugs, s.selected, s.me]),
-  header: memo(renderHeader, (s) => [s.status, s.sprints, s.bugs, s.selected, s.error, s.me]),
+  header: memo(renderHeader, (s) => [s.status, s.sprints, s.bugs, s.selected, s.error, s.me, s.catalog, s.teamSprint]),
+  team: memo(renderTeam, (s) => [s.status, s.sprints, s.bugs, s.selected, s.me, s.catalog, s.teamSprint]),
   stats: memo(renderStats, (s) => [s.status, s.sprints, s.bugs, s.selected]),
   bugs: memo(renderBugList, (s) => [
     s.status, s.bugs, s.catalog, s.me, s.selected, s.filter, s.statusFilter, s.query, s.assigneeFilter, s.categoryFilter, s.pendingIds, s.page,
@@ -223,6 +226,7 @@ qs('#filter').addEventListener('click', (e) => {
 qs('#filter-status').addEventListener('change', (e) => actions.setStatusFilter(e.target.value));
 qs('#filter-assignee').addEventListener('change', (e) => actions.setAssigneeFilter(e.target.value));
 qs('#filter-category').addEventListener('change', (e) => actions.setCategoryFilter(e.target.value));
+qs('#team-sprint').addEventListener('change', (e) => actions.setTeamSprint(e.target.value));
 qs('#clear-filters').addEventListener('click', () => {
   actions.clearFilters();
   search.focus();

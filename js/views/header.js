@@ -2,7 +2,8 @@
 import { h, icon, qs } from '../utils/dom.js';
 import { daysBetween, formatDate, formatPercent, pluralize, todayISO } from '../utils/format.js';
 import { getSprintStatus, STATUSES } from '../domain/models.js';
-import { getInboxBugs, getScopeStats, getSelectedSprint, isQa } from '../core/selectors.js';
+import { getInboxBugs, getScopeStats, getSelectedSprint, isQa, TEAM_VIEW } from '../core/selectors.js';
+import { teamHeader } from './teamView.js';
 import { sprintStatusBadge } from '../ui/badges.js';
 
 function emptyState({ iconName, title, text, action }) {
@@ -76,6 +77,12 @@ export function renderHeader(state) {
         title: 'Aún no hay sprints',
         text: 'Cuando QA cree un sprint y reporte bugs, aparecerán aquí.',
       }));
+    return;
+  }
+
+  if (state.selected === TEAM_VIEW) {
+    kpis.replaceChildren();
+    root.replaceChildren(teamHeader(state));
     return;
   }
 

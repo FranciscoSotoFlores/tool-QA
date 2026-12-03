@@ -52,6 +52,10 @@
           <svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>
           <span>Resumen general</span>
         </a>
+        <a class="nav-item" href="#team" data-view="team">
+          <svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>
+          <span>Equipo</span>
+        </a>
         <div class="sidebar__section-head">
           <h2 class="sidebar__title">Sprints</h2>
           <button class="btn btn--icon btn--ghost btn--sm qa-only" type="button" data-action="new-sprint" aria-label="Nuevo sprint">
@@ -67,6 +71,19 @@
       <section class="view-header" id="view-header" aria-live="polite"></section>
       <section class="kpi-grid" id="kpis" aria-label="Indicadores"></section>
       <section class="chart-grid" id="charts" aria-label="Estadísticas" hidden></section>
+
+      <section class="team-section" id="team-section" aria-labelledby="team-title" hidden>
+        <div class="bugs-section__head">
+          <h2 class="section-title" id="team-title">Bugs por desarrollador</h2>
+          <label class="filter-select">
+            <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+            <span class="sr-only">Sprint</span>
+            <select class="select" id="team-sprint"></select>
+          </label>
+        </div>
+        <ul class="team-grid" id="team-list"></ul>
+        <div id="team-data"></div>
+      </section>
 
       <section class="bugs-section" id="bugs-section" aria-labelledby="bugs-title" hidden>
         <div class="bugs-section__head">
