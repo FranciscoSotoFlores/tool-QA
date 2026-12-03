@@ -44,7 +44,7 @@ export const bugStatus = (bug) => (STATUS_BY_VALUE[bug.status] ? bug.status : bu
  */
 export const TRANSITIONS = Object.freeze({
   start: {
-    label: 'Iniciar', icon: 'play', tone: 'primary', roles: ['dev'], from: ['pending'], to: 'in_progress', comment: 'none',
+    label: 'Iniciar', icon: 'play', tone: 'secondary', roles: ['dev'], from: ['pending'], to: 'in_progress', comment: 'none',
     done: 'Bug en progreso',
   },
   submit: {
