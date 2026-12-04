@@ -7,7 +7,7 @@ import { getSettings, isRemoteConfigured } from './settings.js';
 
 export class NotConfiguredError extends Error {
   constructor() {
-    super('Conecta la app con Google Sheets en ⚙ Configuración.');
+    super('Configura tu acceso en ⚙ Configuración para empezar.');
     this.name = 'NotConfiguredError';
     this.code = 'NOT_CONFIGURED';
   }

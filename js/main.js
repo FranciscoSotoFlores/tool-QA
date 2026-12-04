@@ -153,8 +153,8 @@ const ACTIONS = {
       message: `Se eliminará "${sprint.name}"${count ? ` junto con ${pluralize(count, 'bug')} y sus evidencias` : ''}. Esta acción no se puede deshacer.`,
       busyText: 'Eliminando sprint…',
       busyMessage: count
-        ? `Borrando ${pluralize(count, 'bug')} y sus imágenes en Google Sheets. Puede tardar unos segundos.`
-        : 'Borrando en Google Sheets. Puede tardar unos segundos.',
+        ? `Eliminando el sprint, ${pluralize(count, 'bug')} y sus evidencias. Puede tardar unos segundos.`
+        : 'Eliminando los datos del sprint. Puede tardar unos segundos.',
       onConfirm: () => actions.removeSprint(id),
     });
   },
@@ -175,7 +175,9 @@ const ACTIONS = {
       title: 'Eliminar bug',
       message: `Se eliminará "${bug.title}"${bug.images?.length ? ' y sus imágenes de evidencia' : ''}. Esta acción no se puede deshacer.`,
       busyText: 'Eliminando bug…',
-      busyMessage: 'Borrando en Google Sheets. Puede tardar unos segundos.',
+      busyMessage: bug.images?.length
+        ? 'Eliminando el bug y sus evidencias. Puede tardar unos segundos.'
+        : 'Eliminando los datos del bug. Puede tardar unos segundos.',
       onConfirm: () => actions.removeBug(bug.id),
     });
   }),
@@ -209,11 +211,11 @@ document.addEventListener('click', (e) => {
   if (!handler) return;
   e.preventDefault();
 
-  // Sin conexión a Google Sheets solo se permite configurar o reintentar
+  // Sin conexión con el servidor solo se permite configurar o reintentar
   const { status } = store.get();
   if (!CONNECTION_ACTIONS.has(action) && status !== 'ready') {
     if (status === 'unconfigured') openSettings();
-    else if (status === 'error') toast('No hay conexión con Google Sheets. Reintenta o revisa la configuración.', { type: 'error' });
+    else if (status === 'error') toast('No hay conexión con el servidor. Reintenta en unos segundos o revisa tu configuración.', { type: 'error' });
     return;
   }
   if (QA_ACTIONS.has(action) && !isQa(store.get())) {

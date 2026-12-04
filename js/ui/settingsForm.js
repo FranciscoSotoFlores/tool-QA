@@ -26,7 +26,7 @@ export function openSettings() {
         'Ingresa el token personal que se te asignó para acceder a la herramienta. ',
         'Con él verás los sprints y los bugs, y podrás hacer las acciones que corresponden a tu rol.'),
       alert.el,
-      field({ label: 'URL de la Web App', control: apiUrl, hint: 'Termina en /exec.' }),
+      field({ label: 'URL de conexión', control: apiUrl, hint: 'Termina en /exec.' }),
       field({ label: 'Token de acceso', control: token, hint: 'Es personal: te identifica y define lo que puedes hacer (QA o Dev). Pídelo al administrador; se recuerda en este navegador.' }),
     ),
     h('div', { class: 'modal__footer' },
@@ -38,7 +38,7 @@ export function openSettings() {
 
   function readValues() {
     const values = { apiUrl: apiUrl.value.trim(), token: token.value.trim() };
-    if (!APPS_SCRIPT_URL.test(values.apiUrl)) throw new Error('La URL debe ser la de tu Web App de Apps Script y terminar en /exec.');
+    if (!APPS_SCRIPT_URL.test(values.apiUrl)) throw new Error('La URL de conexión no es válida. Revisa que esté completa y termine en /exec.');
     if (!values.token) throw new Error('Ingresa el token de acceso.');
     return values;
   }

@@ -138,7 +138,7 @@ Para sumar a alguien, agrega una fila con su **nombre**, el **rol** (`QA` o `Dev
 ### 6. Conectar la app con Google Sheets
 
 1. Abre la app publicada y pulsa **⚙ Configuración** (arriba a la derecha).
-2. La **URL de la Web App** ya viene precargada desde `js/config.js` (`defaultApiUrl`). Solo pega **tu token personal**. Si cambias de implementación, actualiza esa URL.
+2. La **URL de conexión** (la URL de la Web App) ya viene precargada desde `js/config.js` (`defaultApiUrl`). Solo pega **tu token personal**. Si cambias de implementación, actualiza esa URL.
 3. Pulsa **Probar conexión** (dice "Conectado como …") y luego **Guardar y conectar**. Arriba a la derecha aparece tu nombre y tu rol.
 
 La configuración se guarda **en cada navegador**: cada persona hace este paso una vez con **su** token.

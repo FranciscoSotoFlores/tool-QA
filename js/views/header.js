@@ -43,8 +43,8 @@ export function renderHeader(state) {
     kpis.replaceChildren();
     root.replaceChildren(emptyState({
       iconName: 'settings',
-      title: 'Conecta con Google Sheets',
-      text: 'Todos los sprints, bugs y evidencias se guardan en Google Sheets. Ingresa la URL de la Web App y tu token personal de acceso para empezar.',
+      title: 'Configura tu acceso',
+      text: 'Para ver los sprints y los bugs del equipo, ingresa la URL de conexión y tu token personal de acceso.',
       action: h('button', { class: 'btn btn--primary', type: 'button', 'data-action': 'open-settings' }, icon('settings'), 'Configurar conexión'),
     }));
     return;

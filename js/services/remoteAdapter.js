@@ -36,21 +36,21 @@ export function createRemoteAdapter({ url, token }) {
         signal: controller.signal,
       });
     } catch (err) {
-      if (err.name === 'AbortError') throw new ApiError('El servidor tardó demasiado en responder.', 'TIMEOUT');
-      throw new ApiError('No se pudo conectar con Google Apps Script. Revisa la URL y el acceso "Cualquier usuario".', 'NETWORK');
+      if (err.name === 'AbortError') throw new ApiError('El servidor tardó demasiado en responder. Inténtalo de nuevo.', 'TIMEOUT');
+      throw new ApiError('No se pudo conectar con el servidor. Comprueba que tengas internet y revisa la URL de conexión en Configuración.', 'NETWORK');
     } finally {
       clearTimeout(timer);
     }
 
-    if (!response.ok) throw new ApiError(`Error del servidor (HTTP ${response.status}).`, 'HTTP');
+    if (!response.ok) throw new ApiError(`El servidor no pudo procesar la solicitud (código ${response.status}). Inténtalo de nuevo.`, 'HTTP');
 
     let body;
     try {
       body = await response.json();
     } catch {
-      throw new ApiError('Respuesta inválida del servidor. ¿La implementación es una "Aplicación web"?', 'PARSE');
+      throw new ApiError('El servidor respondió de forma inesperada. Revisa la URL de conexión en Configuración.', 'PARSE');
     }
-    if (!body.ok) throw new ApiError(body.error?.message ?? 'Error desconocido.', body.error?.code);
+    if (!body.ok) throw new ApiError(body.error?.message ?? 'Ocurrió un error inesperado. Inténtalo de nuevo.', body.error?.code);
     return body.data;
   }
 

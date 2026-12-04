@@ -18,7 +18,7 @@ export function renderSidebar(state) {
     return;
   }
   if (state.status === 'unconfigured' || state.status === 'error') {
-    list.replaceChildren(h('li', { class: 'sidebar__empty' }, 'Sin conexión con Google Sheets.'));
+    list.replaceChildren(h('li', { class: 'sidebar__empty' }, 'Sin conexión con el servidor.'));
     return;
   }
   if (!state.sprints.length) {
