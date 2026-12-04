@@ -30,7 +30,9 @@ Se publica en **GitHub Pages** y guarda los datos en **Google Sheets** (las imá
 - **Pegar capturas**: al reportar o editar un bug, Ctrl+V con una captura en el portapapeles la agrega como evidencia, sin guardarla antes como archivo.
 - **Atajos de teclado**: `N` nuevo bug (QA, dentro de un sprint), `/` buscar, `Esc` cerrar ventanas o limpiar la búsqueda.
 - **Actualización automática**: cada minuto la app trae los cambios del resto del equipo, sin recargar. Se pausa con la pestaña oculta o con una ventana abierta.
-- **Equipo** (menú lateral): una tarjeta por desarrollador con sus bugs asignados y cuántos están pendientes, en progreso, por verificar y resueltos. Se puede ver para todos los sprints o para uno en particular, y avisa cuántos bugs siguen sin asignar.
+- **Equipo** (menú lateral), por defecto del sprint activo (o de todos los sprints, o de uno en particular):
+  - **QA**: bugs reportados, cuántos esperan su verificación, cuántos siguen sin asignar, cuántos se reabrieron, cuántos verificó y los críticos abiertos. Los bugs creados antes de los usuarios personales (o con el token compartido) se atribuyen al QA cuando hay uno solo.
+  - **Desarrolladores**: bugs asignados y cuántos están pendientes, en progreso, por verificar y resueltos.
 - **Indicadores**: total y tasa de resolución, más pendientes, en progreso, por verificar y resueltos, por sprint y en general.
 - **Gráficos SVG** (sin librerías): dona por estado, barras por severidad y barras apiladas por sprint. Tienen tooltip, se pueden usar con teclado y traen una tabla de datos accesible. Los colores de los estados están validados para personas con daltonismo.
 - Tema **claro/oscuro** y diseño **responsive** (en móvil la lista de sprints pasa a un menú lateral).

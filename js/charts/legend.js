@@ -13,9 +13,9 @@ export function legend(items, { stacked = false } = {}) {
 }
 
 /** Tabla plegable con los datos del gráfico (alternativa a leer colores). */
-export function dataTable(headers, rows) {
+export function dataTable(headers, rows, { summary = 'Ver datos' } = {}) {
   return h('details', { class: 'chart-data' },
-    h('summary', {}, 'Ver datos'),
+    h('summary', {}, summary),
     h('table', { class: 'data-table' },
       h('thead', {}, h('tr', {}, headers.map((th) => h('th', { scope: 'col' }, th)))),
       h('tbody', {}, rows.map((row) => h('tr', {}, row.map((cell) => h('td', {}, cell))))),

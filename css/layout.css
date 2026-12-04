@@ -206,6 +206,13 @@
 .dev-stat dt .kpi-dot { flex: none; }
 .dev-stat dd { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
 .dev-stat--zero dd { color: var(--color-text-3); font-weight: var(--fw-regular); }
+.dev-stat dt .icon { width: 12px; height: 12px; flex: none; color: var(--color-text-3); }
+/* Pendientes de acción de QA: se destacan solo si hay algo */
+.dev-stat--attention dd { color: var(--color-primary-text); }
+.dev-stat--warning dd { color: var(--color-warning-text); }
+.team-group { display: grid; gap: var(--space-3); }
+.team-group__title { font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-3); }
+.team-data { display: grid; gap: var(--space-2); }
 .view-header__meta .meta-item--warning { color: var(--color-warning-text); }
 .list-pagination {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;

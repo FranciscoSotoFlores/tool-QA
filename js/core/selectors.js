@@ -105,14 +105,19 @@ export function getTeamSprintId(state) {
   return getActiveSprint(state)?.id ?? '';
 }
 
+/** Bugs que abarca la vista Equipo: los del sprint elegido o todos. */
+function getTeamScopeBugs(state) {
+  const sprintId = getTeamSprintId(state);
+  return sprintId ? getBugsBySprint(state, sprintId) : state.bugs;
+}
+
 /**
  * Vista Equipo: bugs asignados a cada desarrollador, por estado.
  * Incluye a los devs activos (aunque no tengan bugs) y a quien tenga bugs
  * asignados aunque ya no esté activo. Orden: más bugs abiertos primero.
  */
 export function getTeamStats(state) {
-  const sprintId = getTeamSprintId(state);
-  const bugs = sprintId ? getBugsBySprint(state, sprintId) : state.bugs;
+  const bugs = getTeamScopeBugs(state);
   const active = state.catalog.developers;
   const names = [...active];
   for (const bug of bugs) {
@@ -121,6 +126,41 @@ export function getTeamStats(state) {
   const rows = names
     .map((name) => ({ name, active: active.includes(name), stats: computeStats(bugs.filter((b) => b.assignee === name)) }))
     .sort((a, b) => b.stats.open - a.stats.open || b.stats.total - a.stats.total || a.name.localeCompare(b.name, 'es'));
-  const unassigned = bugs.filter((b) => !b.assignee).length;
-  return { rows, unassigned, assigned: bugs.length - unassigned };
+  // "Sin asignar" = abiertos sin dev (los resueltos ya no requieren asignación)
+  const unassigned = bugs.filter((b) => !b.assignee && bugStatus(b) !== 'resolved').length;
+  return { rows, unassigned, assigned: bugs.filter((b) => b.assignee).length };
+}
+
+/** Nombre con el que el backend registra los bugs creados con el token compartido antiguo. */
+const LEGACY_REPORTER = 'Token compartido';
+
+/**
+ * Vista Equipo, QA: lo que reportó cada persona de QA y lo que le toca atender.
+ * Los bugs sin autor (creados antes de los usuarios) o con el token compartido se
+ * atribuyen al QA si hay uno solo; si hubiera varios, no se pueden atribuir.
+ */
+export function getQaStats(state) {
+  const bugs = getTeamScopeBugs(state);
+  const active = state.catalog.qa;
+  const fallback = active.length === 1 ? active[0] : null;
+  const reporterOf = (bug) => (!bug.reportedBy || bug.reportedBy === LEGACY_REPORTER ? fallback : bug.reportedBy);
+
+  const byReporter = new Map(active.map((name) => [name, []]));
+  for (const bug of bugs) {
+    const name = reporterOf(bug);
+    if (!name) continue;
+    if (!byReporter.has(name)) byReporter.set(name, []);
+    byReporter.get(name).push(bug);
+  }
+
+  return [...byReporter].map(([name, reported]) => {
+    const open = reported.filter((b) => bugStatus(b) !== 'resolved');
+    return {
+      name,
+      active: active.includes(name),
+      stats: computeStats(reported),
+      unassigned: open.filter((b) => !b.assignee).length,
+      criticalOpen: open.filter((b) => b.severity === 'critical').length,
+    };
+  }).sort((a, b) => b.stats.total - a.stats.total || a.name.localeCompare(b.name, 'es'));
 }

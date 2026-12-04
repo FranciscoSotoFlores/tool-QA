@@ -74,15 +74,22 @@
 
       <section class="team-section" id="team-section" aria-labelledby="team-title" hidden>
         <div class="bugs-section__head">
-          <h2 class="section-title" id="team-title">Bugs por desarrollador</h2>
+          <h2 class="section-title" id="team-title">Bugs por persona</h2>
           <label class="filter-select">
             <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
             <span class="sr-only">Sprint</span>
             <select class="select" id="team-sprint"></select>
           </label>
         </div>
-        <ul class="team-grid" id="team-list"></ul>
-        <div id="team-data"></div>
+        <div class="team-group">
+          <h3 class="team-group__title">QA</h3>
+          <ul class="team-grid" id="team-qa" aria-label="QA"></ul>
+        </div>
+        <div class="team-group">
+          <h3 class="team-group__title">Desarrolladores</h3>
+          <ul class="team-grid" id="team-list" aria-label="Desarrolladores"></ul>
+        </div>
+        <div class="team-data" id="team-data"></div>
       </section>
 
       <section class="bugs-section" id="bugs-section" aria-labelledby="bugs-title" hidden>
