@@ -28,6 +28,7 @@ Se publica en **GitHub Pages** y guarda los datos en **Google Sheets** (las imá
 - **Búsqueda** y **filtros** por estado, desarrollador y categoría.
 - **Lista o tablero (Kanban)**: en cada sprint se puede ver la lista paginada o un tablero con una columna por estado (Pendiente, En progreso, Por verificar, Resuelto). La elección se recuerda en cada navegador.
 - **Pegar capturas**: al reportar o editar un bug, Ctrl+V con una captura en el portapapeles la agrega como evidencia, sin guardarla antes como archivo.
+- **Acerca de** (ícono ⓘ arriba a la derecha): explica qué es la app, el flujo de un bug, sus funciones y los atajos.
 - **Atajos de teclado**: `N` nuevo bug (QA, dentro de un sprint), `/` buscar, `Esc` cerrar ventanas o limpiar la búsqueda.
 - **Actualización automática**: cada minuto la app trae los cambios del resto del equipo, sin recargar. Se pausa con la pestaña oculta o con una ventana abierta.
 - **App instalable (PWA)**: en Chrome o Edge (PC y Android) aparece el botón **Instalar app** arriba a la derecha; en iPhone/iPad, desde Safari → Compartir → **Agregar a inicio**. La interfaz se guarda en el dispositivo y abre al instante. Los datos siempre se piden a Google Sheets (sin conexión la app abre, pero avisa que no pudo cargar los datos). Cuando se publica una versión nueva aparece **"Hay una nueva versión · Actualizar"**: ya no hace falta Ctrl+F5.

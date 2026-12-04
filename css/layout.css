@@ -12,7 +12,7 @@
   backdrop-filter: saturate(180%) blur(10px);
   border-bottom: 1px solid var(--color-border);
 }
-.brand { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text); text-decoration: none; font-weight: var(--fw-semibold); }
+.brand { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text); text-decoration: none; font-weight: var(--fw-semibold); white-space: nowrap; }
 .brand__logo {
   display: grid; place-items: center;
   width: 1.875rem; height: 1.875rem;
@@ -316,6 +316,8 @@
 
 /* Equipo en pantallas muy angostas: estados en 2×2 */
 @media (max-width: 420px) {
+  /* Encabezado: solo el logo (sigue llevando al resumen) para que quepan las acciones */
+  .brand__name { display: none; }
   .dev-card { padding: var(--space-4); }
   .dev-card__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--space-3); }
 }

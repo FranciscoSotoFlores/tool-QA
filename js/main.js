@@ -31,6 +31,7 @@ import { openBugForm } from './ui/bugForm.js';
 import { openBugDetail } from './ui/bugDetail.js';
 import { runTransition } from './ui/transitionDialog.js';
 import { openSettings } from './ui/settingsForm.js';
+import { openAbout } from './ui/aboutDialog.js';
 import { injectIconSprite } from './ui/icons.js';
 import { initShortcuts } from './ui/shortcuts.js';
 import { initInstallPrompt } from './ui/installPrompt.js';
@@ -138,6 +139,7 @@ const withBug = (fn) => (id) => {
 
 const ACTIONS = {
   'open-settings': () => openSettings(),
+  about: () => openAbout(),
   retry: () => actions.loadData(),
 
   'new-sprint': () => openSprintForm(),
@@ -186,7 +188,8 @@ const ACTIONS = {
   },
 };
 
-const CONNECTION_ACTIONS = new Set(['open-settings', 'retry']);
+// Disponibles aunque no haya conexión con Google Sheets
+const CONNECTION_ACTIONS = new Set(['open-settings', 'retry', 'about']);
 /** Acciones que el backend solo permite a QA (la interfaz además las oculta). */
 const QA_ACTIONS = new Set(['new-sprint', 'edit-sprint', 'delete-sprint', 'new-bug', 'edit-bug', 'delete-bug']);
 

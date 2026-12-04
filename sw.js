@@ -39,6 +39,7 @@ const PRECACHE = [
   './js/services/remoteAdapter.js',
   './js/services/repository.js',
   './js/services/settings.js',
+  './js/ui/aboutDialog.js',
   './js/ui/badges.js',
   './js/ui/bugDetail.js',
   './js/ui/bugForm.js',
