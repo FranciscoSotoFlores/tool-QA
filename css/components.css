@@ -231,8 +231,8 @@ body:not([data-role="qa"]) .qa-only { display: none !important; }
 }
 
 /* Progreso ---------------------------------------------------------------- */
-.progress { height: 6px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
-.progress__bar { height: 100%; border-radius: inherit; background: var(--color-success); transition: width var(--dur) var(--ease); }
+.progress { display: block; height: 6px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.progress__bar { display: block; height: 100%; border-radius: inherit; background: var(--color-success); transition: width var(--dur) var(--ease); }
 
 /* Modal (dialog nativo) --------------------------------------------------- */
 .modal {

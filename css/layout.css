@@ -67,7 +67,7 @@
 .sprint-item[aria-current="page"] .sprint-item__name { color: var(--color-primary-text); }
 .sprint-item__count { font-size: var(--fs-xs); color: var(--color-text-3); font-variant-numeric: tabular-nums; }
 .sprint-item__dates { font-size: var(--fs-xs); color: var(--color-text-3); }
-.sprint-item .progress { height: 4px; }
+.sprint-item .progress { height: 4px; background: color-mix(in srgb, currentColor 16%, transparent); }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--color-text-3); }
 .status-dot--active { background: var(--color-success); }
 .status-dot--planned { background: var(--color-primary); }
