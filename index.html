@@ -8,6 +8,9 @@
   <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="QA Tracker">
 
   <!-- Aplica el tema guardado antes de pintar para evitar parpadeos -->
   <script>
@@ -35,6 +38,10 @@
       <span class="brand__name">QA Tracker</span>
     </a>
     <div class="app-header__actions">
+      <button class="btn btn--secondary btn--sm" id="btn-install" type="button" hidden title="Instalar QA Tracker como aplicación">
+        <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+        <span class="btn-install__label">Instalar app</span>
+      </button>
       <button class="user-chip" id="user-chip" type="button" data-action="open-settings" hidden></button>
       <button class="btn btn--icon btn--ghost" id="btn-theme" type="button" aria-label="Cambiar tema">
         <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>

@@ -33,6 +33,8 @@ import { runTransition } from './ui/transitionDialog.js';
 import { openSettings } from './ui/settingsForm.js';
 import { injectIconSprite } from './ui/icons.js';
 import { initShortcuts } from './ui/shortcuts.js';
+import { initInstallPrompt } from './ui/installPrompt.js';
+import { registerServiceWorker } from './services/pwa.js';
 
 // Primero los iconos: el HTML estático y las vistas los referencian con <use href="#i-…">
 injectIconSprite();
@@ -293,6 +295,14 @@ new ResizeObserver(([entry]) => {
 /* Arranque ---------------------------------------------------------------- */
 
 initTheme(qs('#btn-theme'));
+initInstallPrompt(qs('#btn-install'));
+// PWA: la app se guarda en caché y avisa cuando hay una versión nueva publicada
+registerServiceWorker({
+  onUpdate: () => toast('Hay una nueva versión de QA Tracker.', {
+    timeout: 0,
+    action: { label: 'Actualizar', onClick: () => location.reload() },
+  }),
+});
 initDrawer({ sidebar: qs('#sidebar'), toggle: qs('#btn-menu'), backdrop: qs('#sidebar-backdrop') });
 store.set({ selected: viewFromHash() });
 actions.restoreLayout();

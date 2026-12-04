@@ -30,6 +30,7 @@ Se publica en **GitHub Pages** y guarda los datos en **Google Sheets** (las imá
 - **Pegar capturas**: al reportar o editar un bug, Ctrl+V con una captura en el portapapeles la agrega como evidencia, sin guardarla antes como archivo.
 - **Atajos de teclado**: `N` nuevo bug (QA, dentro de un sprint), `/` buscar, `Esc` cerrar ventanas o limpiar la búsqueda.
 - **Actualización automática**: cada minuto la app trae los cambios del resto del equipo, sin recargar. Se pausa con la pestaña oculta o con una ventana abierta.
+- **App instalable (PWA)**: en Chrome o Edge (PC y Android) aparece el botón **Instalar app** arriba a la derecha; en iPhone/iPad, desde Safari → Compartir → **Agregar a inicio**. La interfaz se guarda en el dispositivo y abre al instante. Los datos siempre se piden a Google Sheets (sin conexión la app abre, pero avisa que no pudo cargar los datos). Cuando se publica una versión nueva aparece **"Hay una nueva versión · Actualizar"**: ya no hace falta Ctrl+F5.
 - **Equipo** (menú lateral), por defecto del sprint activo (o de todos los sprints, o de uno en particular):
   - **QA**: bugs reportados, cuántos esperan su verificación, cuántos siguen sin asignar, cuántos se reabrieron, cuántos verificó y los críticos abiertos. Los bugs creados antes de los usuarios personales (o con el token compartido) se atribuyen al QA cuando hay uno solo.
   - **Desarrolladores**: bugs asignados y cuántos están pendientes, en progreso, por verificar y resueltos.
@@ -158,6 +159,7 @@ La URL no es secreta, por eso está en `js/config.js`. El token **nunca** va en 
 | Agregar o quitar personas, o cambiar su rol | En la hoja **Usuarios** (ver paso 3b). La lista de desarrolladores de la app son los usuarios **Dev** con activo = `SI`. Los bugs ya asignados conservan su nombre. No hace falta publicar una versión nueva. |
 | Dejar de enviar correos a alguien | Borra su **email** en la hoja Usuarios. |
 | Agregar o quitar categorías | Edita `CATEGORIES` al inicio de `Code.gs` y publica una **nueva versión**. |
+| Agregar un archivo nuevo a la app (JS, CSS, imagen) | Súmalo a la lista `PRECACHE` de `sw.js` para que esté disponible desde la primera carga. Si se olvida, igual funciona: se guarda la primera vez que se usa. No hay que cambiar números de versión: la app detecta sola los archivos cambiados. |
 | Token filtrado o perdido | Selecciona a la persona en **Usuarios** → **QA Tracker → Generar token** (el anterior deja de funcionar) y entrégale el nuevo. |
 | Token compartido antiguo | Mientras exista, entra como QA ("Token compartido", con aviso en la app). Cuando todos usen su token: **QA Tracker → Desactivar token compartido**. |
 | Copia de seguridad | *Archivo → Crear una copia* de la hoja. Las imágenes están en la carpeta de Drive. |
