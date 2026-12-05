@@ -65,6 +65,7 @@
 
 .form-grid { display: grid; gap: var(--space-4); }
 .form-row { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: start; }
+.form-row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 .input, .select, .textarea {
   width: 100%;

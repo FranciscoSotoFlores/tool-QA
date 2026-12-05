@@ -35,6 +35,7 @@ Se publica en **GitHub Pages** y guarda los datos en **Google Sheets** (las imá
 - **Equipo** (menú lateral), por defecto del sprint activo (o de todos los sprints, o de uno en particular):
   - **QA**: bugs reportados, cuántos esperan su verificación, cuántos siguen sin asignar, cuántos se reabrieron, cuántos verificó y los críticos abiertos. Los bugs creados antes de los usuarios personales (o con el token compartido) se atribuyen al QA cuando hay uno solo.
   - **Desarrolladores**: bugs asignados y cuántos están pendientes, en progreso, por verificar y resueltos.
+- **Reporte en PDF** (solo QA, *Exportar reporte* en el menú lateral): elige un período (sprint en curso, últimos 7 o 30 días, este mes, mes anterior, desde el inicio o fechas personalizadas), si cuentan los bugs **reportados** o los **resueltos** en ese período, y opcionalmente sprint, estado y severidad. Muestra cuántos bugs entrarán antes de generarlo. El documento (A4) trae indicadores, gráficos por estado, severidad y categoría y el detalle por sprint (con la descripción si se marca la opción; sin imágenes). Se abre el diálogo de impresión: en *Destino* elige **Guardar como PDF**.
 - **Indicadores**: total y tasa de resolución, más pendientes, en progreso, por verificar y resueltos, por sprint y en general.
 - **Gráficos SVG** (sin librerías): dona por estado, barras por severidad y barras apiladas por sprint. Tienen tooltip, se pueden usar con teclado y traen una tabla de datos accesible. Los colores de los estados están validados para personas con daltonismo.
 - Tema **claro/oscuro** y diseño **responsive** (en móvil la lista de sprints pasa a un menú lateral).
@@ -53,14 +54,16 @@ tool-QA/
 │   ├── base.css             # Reset y utilidades
 │   ├── components.css       # Botones, campos, badges, modal, toast…
 │   ├── layout.css           # Cabecera, sidebar, vistas y responsive
-│   └── charts.css           # Estilos de los gráficos
+│   ├── charts.css           # Estilos de los gráficos
+│   └── report.css           # Reporte en PDF: diálogo y documento de impresión (A4)
 ├── js/
 │   ├── main.js              # Arranque, enrutado (#sprint/<id>) y acciones de la interfaz
 │   ├── config.js            # Configuración global
 │   ├── domain/models.js     # Reglas de negocio puras (validación, estadísticas)
+│   ├── domain/report.js     # Reporte por fechas: filtros y cálculos
 │   ├── core/                # store.js (estado), selectors.js, actions.js (casos de uso)
 │   ├── services/            # repository → remoteAdapter (Apps Script), imageService, settings
-│   ├── views/               # sidebar, header (+KPIs), statsPanel, bugList
+│   ├── views/               # sidebar, header (+KPIs), statsPanel, bugList, reportPrint (PDF)
 │   ├── ui/                  # modal, formularios, toast, lightbox, imagePicker, tema…
 │   ├── charts/              # donut, bars, legend, tooltip (SVG)
 │   └── utils/               # dom, format, richText, id

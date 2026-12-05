@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/charts.css">
+  <link rel="stylesheet" href="css/report.css">
 
   <script type="module" src="js/main.js"></script>
 </head>
@@ -66,6 +67,10 @@
           <svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>
           <span>Equipo</span>
         </a>
+        <button class="nav-item qa-only" type="button" data-action="export-report" title="Exportar los bugs a PDF por fechas">
+          <svg class="icon" aria-hidden="true"><use href="#i-report"/></svg>
+          <span>Exportar reporte</span>
+        </button>
         <div class="sidebar__section-head">
           <h2 class="sidebar__title">Sprints</h2>
           <button class="btn btn--icon btn--ghost btn--sm qa-only" type="button" data-action="new-sprint" aria-label="Nuevo sprint">

@@ -1,0 +1,164 @@
+/* ==========================================================================
+   Reporte de bugs (PDF) — diálogo de exportación y documento de impresión A4.
+   El documento siempre se imprime en claro, aunque la app esté en modo oscuro.
+   ========================================================================== */
+
+/* Diálogo ------------------------------------------------------------------ */
+.report-basis { width: max-content; max-width: 100%; }
+.report-count {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+  font-size: var(--fs-sm);
+}
+.report-count--empty { background: var(--color-surface-2); color: var(--color-text-2); }
+.report-count .icon { flex: none; width: 1rem; height: 1rem; }
+
+/* El documento solo existe mientras se imprime; en pantalla nunca se ve */
+@media screen {
+  #print-root { display: none !important; }
+}
+
+/* Documento ---------------------------------------------------------------- */
+.report {
+  /* Paleta fija (clara) para el papel */
+  color-scheme: light;
+  --color-surface: #ffffff;
+  --color-surface-2: #f2f2f4;
+  --color-border: #e4e4e7;
+  --color-text: #191919;
+  --color-text-2: #5f5f66;
+  --color-text-3: #8a8a91;
+  --color-primary: #2370cd;
+  --color-danger-text: #b42324;
+  --chart-resolved: #0aac23;
+  --chart-pending: #f18a59;
+  --chart-progress: #257de0;
+  --chart-review: #c2489b;
+  --rule: #ececef;
+
+  display: block;
+  background: #fff;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 9pt;
+  line-height: 1.45;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.report h1, .report h2, .report h3 { margin: 0; color: var(--color-text); }
+/* Bloques en flujo normal (fragmenta mejor entre páginas que grid) */
+.report > * + * { margin-top: 9mm; }
+.report__h2, .report-sprint__head { break-after: avoid; }
+.report .num { text-align: right; font-variant-numeric: tabular-nums; }
+.report .muted { color: var(--color-text-3); }
+.report .nowrap { white-space: nowrap; }
+
+/* Encabezado */
+.report__head { display: grid; gap: 1.5mm; padding-bottom: 6mm; border-bottom: 1px solid var(--color-text); }
+.report__brand {
+  display: inline-flex; align-items: center; gap: 2mm;
+  margin-bottom: 4mm;
+  font-size: 8pt; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--color-text-2);
+}
+.report__logo {
+  display: inline-grid; place-items: center;
+  width: 5.5mm; height: 5.5mm; border-radius: 1.5mm;
+  background: var(--color-text); color: #fff;
+}
+.report__logo .icon { width: 3.6mm; height: 3.6mm; }
+.report__title { font-size: 24pt; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.report__range { margin: 0; font-size: 12pt; color: var(--color-text-2); }
+.report__meta { display: flex; flex-wrap: wrap; gap: 1mm 8mm; margin: 3mm 0 0; font-size: 8pt; }
+.report__meta div { display: flex; gap: 2mm; }
+.report__meta dt { color: var(--color-text-3); }
+.report__meta dd { margin: 0; color: var(--color-text); }
+
+/* Indicadores */
+.report__kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); padding-bottom: 6mm; }
+.report-kpi { display: grid; gap: 1mm; padding: 0 4mm; border-left: 1px solid var(--rule); }
+.report-kpi:first-child { padding-left: 0; border-left: 0; }
+.report-kpi__label { font-size: 7.5pt; color: var(--color-text-2); }
+.report-kpi__value { font-size: 20pt; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.report-kpi__foot { font-size: 7pt; color: var(--color-text-3); }
+.report-kpi--accent .report-kpi__value { color: var(--color-danger-text); }
+
+/* Distribución */
+.report__charts { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 8mm; break-inside: avoid; }
+.report-panel { display: grid; gap: 3mm; align-content: start; min-width: 0; }
+.report-panel__title, .report__h2 {
+  font-size: 7.5pt; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--color-text-2);
+}
+.report-donut { display: flex; align-items: center; gap: 5mm; }
+.report-donut .chart-svg { flex: none; }
+.report .legend { font-size: 8pt; }
+.report .legend--stack { gap: 1.5mm; }
+.report .legend__item { justify-content: space-between; }
+.report .legend__swatch { border-radius: 50%; width: 2.2mm; height: 2.2mm; }
+.report .donut__value { font-size: 19px; }
+.report .donut__label { font-size: 10px; }
+
+.report-bars { display: grid; gap: 2mm; margin: 0; padding: 0; list-style: none; }
+.report-bars__row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr) 7mm; align-items: center; gap: 2.5mm; font-size: 8pt; }
+.report-bars__label { display: flex; align-items: center; gap: 1.5mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-2); }
+.report-bars__track { height: 1.6mm; border-radius: 1mm; background: var(--color-surface-2); overflow: hidden; }
+.report-bars__fill { display: block; height: 100%; border-radius: inherit; background: var(--color-text-2); }
+.report-bars__value { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.report-dot { display: inline-block; flex: none; width: 2mm; height: 2mm; border-radius: 50%; }
+
+/* Secciones y tablas */
+.report__section > .report__h2 { margin-bottom: 3mm; }
+.report-sprint + .report-sprint { margin-top: 7mm; }
+
+.report-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.report-table thead { display: table-header-group; } /* se repite en cada página */
+.report-table th {
+  padding: 0 2mm 1.8mm;
+  border-bottom: 1px solid var(--color-text);
+  font-size: 7pt; font-weight: 500; text-align: left; color: var(--color-text-2);
+  white-space: nowrap;
+}
+.report-table td { padding: 2.2mm 2mm; vertical-align: top; border-bottom: 1px solid var(--rule); }
+.report-table th:first-child, .report-table td:first-child { padding-left: 0; }
+.report-table th:last-child, .report-table td:last-child { padding-right: 0; }
+
+.report-sprint__head { display: flex; align-items: baseline; justify-content: space-between; gap: 4mm; margin-bottom: 2.5mm; }
+.report-sprint__name { font-size: 11pt; font-weight: 600; }
+.report-sprint__meta { font-size: 8pt; color: var(--color-text-3); white-space: nowrap; }
+
+.report-bug-group { break-inside: avoid; }
+.report-bug__main { display: grid; gap: 0.6mm; }
+.report-bug__title { font-weight: 500; color: var(--color-text); overflow-wrap: anywhere; }
+.report-bug__sub { display: flex; flex-wrap: wrap; align-items: center; gap: 1mm 2mm; font-size: 7.5pt; color: var(--color-text-3); }
+.report-tag { padding: 0 1.5mm; border: 1px solid var(--color-border); border-radius: 1mm; font-size: 6.5pt; color: var(--color-text-2); }
+.report-pill { display: inline-flex; align-items: center; gap: 1.5mm; white-space: nowrap; }
+
+/* Descripción bajo la fila del bug: sin línea entre fila y descripción */
+.report-bug-group:has(.report-bug__desc) .report-bug td { border-bottom: 0; padding-bottom: 1mm; }
+.report-bug__desc td { padding-top: 0; }
+.report-bug__desc .rich-text { gap: 1mm; font-size: 8pt; color: var(--color-text-2); padding-left: 3mm; border-left: 2px solid var(--rule); }
+.report-bug__desc .rich-text p { margin: 0; }
+
+.report__empty { margin: 0; padding: 10mm 0; text-align: center; color: var(--color-text-3); font-size: 10pt; }
+
+/* Impresión --------------------------------------------------------------- */
+@page {
+  size: A4;
+  margin: 16mm 15mm 18mm;
+  @bottom-left { content: "QA Tracker · Reporte de bugs"; font: 7pt system-ui, sans-serif; color: #8a8a91; }
+  @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 7pt system-ui, sans-serif; color: #8a8a91; }
+}
+
+@media print {
+  :root { color-scheme: light !important; }
+  html, body { background: #fff !important; }
+  body.is-printing-report > *:not(#print-root) { display: none !important; }
+  /* El sprite de iconos debe seguir disponible para <use> */
+  body.is-printing-report > #icon-sprite { display: block !important; position: absolute; width: 0; height: 0; overflow: hidden; }
+  #print-root { display: block !important; }
+}

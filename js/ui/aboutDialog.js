@@ -8,6 +8,7 @@ const FEATURES = [
   ['inbox', 'Mi bandeja', 'Lo que espera una acción tuya: al dev sus bugs por trabajar, a QA lo que debe verificar.'],
   ['users', 'Equipo', 'Carga de cada desarrollador y el seguimiento de QA, por sprint.'],
   ['send', 'Avisos por correo', 'Al asignar un bug, al enviarlo a verificación y al rechazar una corrección.'],
+  ['report', 'Reporte en PDF', 'QA exporta los bugs de un período, con indicadores, gráficos y el detalle por sprint.'],
   ['history', 'Historial', 'Quién hizo qué y cuándo en cada bug, con observaciones y comentarios.'],
 ];
 
